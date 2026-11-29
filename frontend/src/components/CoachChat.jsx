@@ -115,10 +115,9 @@ export default function CoachChat({ onVisualization }) {
       <div className="panel-heading">
         <div className="avatar" aria-hidden="true">DW</div>
         <div>
-          <h2 id="coach-heading">Your driving coach</h2>
-          <p>Django API <span className="separator">·</span> Driving practice</p>
+          <h2 id="coach-heading">Coach conversation</h2>
+          <p>Grounded driving guidance</p>
         </div>
-        <span className="verified-pill"><span />Practice mode</span>
         <button
           className="clear-chat-button"
           type="button"

@@ -159,7 +159,7 @@ function MovingVehicle({ scenario, elapsed }) {
 function ParkingScene({ scenario, elapsed }) {
   return (
     <>
-      <color attach="background" args={['#e8eff0']} />
+      <color attach="background" args={['#262d32']} />
       <ambientLight intensity={1.35} />
       <directionalLight position={[5, 10, 7]} intensity={1.8} castShadow />
       <ParkingLot scenario={scenario} />
@@ -178,6 +178,9 @@ function ParkingScene({ scenario, elapsed }) {
 export default function ParkingSimulator({
   scenarioId = 'parallel',
   onScenarioChange,
+  showSelector = false,
+  onSelectScenario,
+  onBackToSelector,
   autoPlayRequest = false,
   onAutoPlayRequestConsumed,
 }) {
@@ -200,6 +203,10 @@ export default function ParkingSimulator({
     setPlaying(false);
     seek(0);
   }, [scenarioId]);
+
+  useEffect(() => {
+    if (showSelector) setPlaying(false);
+  }, [showSelector]);
 
   useEffect(() => {
     if (!autoPlayRequest) {
@@ -259,15 +266,59 @@ export default function ParkingSimulator({
     seek(getParkingStepStart(scenarioId, Math.max(0, currentStepIndex - 1)));
   };
 
+  if (showSelector) {
+    return (
+      <section className="panel parking-panel parking-picker" aria-labelledby="parking-picker-heading">
+        <div className="parking-picker-heading">
+          <div>
+            <span className="section-kicker">PARKING / CHOOSE A MANEUVER</span>
+            <h2 id="parking-picker-heading">What would you like to practice?</h2>
+            <p>Choose an exercise to open its dedicated 3D walkthrough and step-by-step coaching.</p>
+          </div>
+        </div>
+        <div className="parking-choice-grid">
+          {parkingScenarios.map((option, index) => (
+            <button
+              key={option.id}
+              type="button"
+              className={`parking-choice parking-choice-${option.id}${option.id === scenarioId ? ' parking-choice-selected' : ''}`}
+              aria-pressed={option.id === scenarioId}
+              onClick={() => {
+                setPlaying(false);
+                seek(0);
+                onScenarioChange?.(option.id);
+                onSelectScenario?.(option.id);
+              }}
+            >
+              <span className="parking-choice-meta">
+                <span>EXERCISE {String(index + 1).padStart(2, '0')}</span>
+                <span>{option.steps.length} steps</span>
+              </span>
+              <strong>{option.title}</strong>
+              <span className="parking-choice-subtitle">{option.subtitle}</span>
+              <span className="parking-choice-description">{option.description}</span>
+              <span className="parking-choice-action">Choose exercise <span aria-hidden="true">↗</span></span>
+            </button>
+          ))}
+        </div>
+        <p className="parking-picker-note">Practice at low speed in a clear, controlled area. Follow local laws and instructor guidance.</p>
+      </section>
+    );
+  }
+
   return (
     <section className="panel parking-panel" id="parking-simulator" aria-labelledby="parking-heading">
       <div className="panel-heading parking-heading">
         <div>
-          <span className="section-kicker">INTERACTIVE PARKING LESSON</span>
-          <h2 id="parking-heading">Choose a parking technique</h2>
-          <p>Follow the path, watch the steering cue, and move through each step at your own pace.</p>
+          <span className="section-kicker">PARKING / INTERACTIVE LESSON</span>
+          <h2 id="parking-heading">Parking techniques</h2>
         </div>
-        <span className="scene-live"><span />3D walkthrough</span>
+        <div className="parking-heading-actions">
+          <span className="scene-live"><span />3D walkthrough</span>
+          <button type="button" className="parking-selector-button" onClick={onBackToSelector}>
+            Choose another exercise
+          </button>
+        </div>
       </div>
 
       <div className="parking-techniques" role="tablist" aria-label="Parking techniques">

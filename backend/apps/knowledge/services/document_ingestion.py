@@ -40,14 +40,23 @@ def ingest_pages(
     metadata: dict | None = None,
 ) -> "Document":
     """Clean, chunk, embed, and save pages as one document."""
-    from ..models import Chunk, Document
+    from ..models import Chunk, Document, SystemConfiguration
     from .embedding_generation import get_embedder
     from .preprocessing import CHUNK_WORDS, OVERLAP_WORDS, chunk_pages, clean_text
 
+    configuration = SystemConfiguration.objects.first()
+    chunk_words = (
+        chunk_words if chunk_words is not None
+        else configuration.chunk_size if configuration else CHUNK_WORDS
+    )
+    overlap_words = (
+        overlap_words if overlap_words is not None
+        else configuration.chunk_overlap if configuration else OVERLAP_WORDS
+    )
     text_chunks = chunk_pages(
         pages,
-        chunk_words=chunk_words if chunk_words is not None else CHUNK_WORDS,
-        overlap_words=overlap_words if overlap_words is not None else OVERLAP_WORDS,
+        chunk_words=chunk_words,
+        overlap_words=overlap_words,
     )
     if not text_chunks:
         raise ValueError(f"No usable text found in {title}.")

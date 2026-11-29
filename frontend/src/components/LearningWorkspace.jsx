@@ -2,17 +2,25 @@ import { useState } from 'react';
 import { CoachChat } from './index.js';
 import IntersectionScene from './IntersectionScene.jsx';
 import ParkingSimulator from './ParkingSimulator.jsx';
+import HeroScene from './HeroScene.jsx';
 
 // In development Vite (port 5173) and Django (port 8000) are separate servers; in production Django serves both.
 const ADMIN_URL = import.meta.env.DEV ? 'http://127.0.0.1:8000/admin/' : '/admin/';
 
 export default function LearningWorkspace() {
+  const [landing, setLanding] = useState(true);
   const [experience, setExperience] = useState('lesson');
   const [scenarioId, setScenarioId] = useState('four_way_stop');
   const [parkingScenarioId, setParkingScenarioId] = useState('parallel');
   const [parkingOpened, setParkingOpened] = useState(false);
   const [parkingAutoPlayRequest, setParkingAutoPlayRequest] = useState(false);
   const [intersectionAutoPlayKey, setIntersectionAutoPlayKey] = useState(0);
+
+  const revealParking = () => {
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    });
+  };
 
   const handleVisualization = (visualization) => {
     if (visualization.scene === 'intersection') {
@@ -26,66 +34,206 @@ export default function LearningWorkspace() {
     setParkingOpened(true);
     setParkingAutoPlayRequest(true);
     setExperience('parking');
+    revealParking();
   };
 
   const openParkingSimulator = () => {
-    setParkingOpened(true);
+    setLanding(false);
+    setParkingOpened(false);
     setParkingAutoPlayRequest(false);
     setExperience('parking');
+    revealParking();
   };
 
+  const selectParkingScenario = (nextScenarioId) => {
+    setParkingScenarioId(nextScenarioId);
+    setParkingOpened(true);
+    setParkingAutoPlayRequest(false);
+  };
+
+  const startLearning = (section = 'conversation') => {
+    setLanding(false);
+    setExperience('lesson');
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+  };
+
+  if (landing) {
+    return (
+      <div className="app-shell landing-shell" id="top">
+        <header className="landing-nav">
+          <a className="brand landing-brand" href="#top" aria-label="DriveWise AI home">
+            <span className="brand-mark" aria-hidden="true">DW</span>
+            <span>DriveWise <small>AI</small></span>
+          </a>
+          <nav aria-label="Main navigation">
+            <button type="button" onClick={() => startLearning('conversation')}>AI Instructor</button>
+            <button type="button" onClick={() => startLearning('scene')}>Driving Simulator</button>
+            <button type="button" onClick={openParkingSimulator}>Parking Simulator</button>
+            <a href="/developer/">Developer Portal</a>
+          </nav>
+          <button type="button" className="landing-start" onClick={() => startLearning('conversation')}>
+            Start learning <span aria-hidden="true">↗</span>
+          </button>
+        </header>
+
+        <main className="landing-main">
+          <section className="cinematic-hero" aria-labelledby="landing-title">
+            <div className="hero-sky" aria-hidden="true">
+              <span className="sun-glow" />
+              <span className="distant-cloud cloud-one" />
+              <span className="distant-cloud cloud-two" />
+            </div>
+            <HeroScene />
+            <div className="hero-vignette" aria-hidden="true" />
+            <div className="cinematic-copy">
+              <p className="landing-eyebrow"><span />DRIVER EDUCATION, RETHINKED</p>
+              <h1 id="landing-title">Learn to drive.<br /><em>Before you hit the road.</em></h1>
+              <p className="landing-lede">Ask driving questions, understand real situations, and see the rules demonstrated in interactive 3D.</p>
+              <div className="landing-actions">
+                <button type="button" className="landing-primary" onClick={() => startLearning('conversation')}>Start learning <span>↗</span></button>
+                <button type="button" className="landing-secondary" onClick={() => startLearning('scene')}>Explore simulators <span>↓</span></button>
+              </div>
+            </div>
+            <div className="hero-coordinate" aria-hidden="true">
+              <span>34.0522° N</span>
+              <span>118.2437° W</span>
+            </div>
+            <a className="hero-scroll" href="#learn" aria-label="Scroll to learn more"><span />Explore</a>
+          </section>
+
+          <section className="editorial-section learn-section" id="learn">
+            <div className="editorial-copy">
+              <p className="editorial-kicker">01 / AI DRIVING INSTRUCTOR</p>
+              <h2>Ask the question.<br />Understand the road.</h2>
+              <p>Get clear, practical guidance grounded in driving resources, then open the relevant situation in a 3D demonstration.</p>
+              <button type="button" className="text-action" onClick={() => startLearning('conversation')}>Ask the coach <span>↗</span></button>
+            </div>
+            <div className="chat-preview" aria-label="Example driving coach conversation">
+              <div className="preview-top">
+                <span className="preview-avatar">DW</span>
+                <div><strong>DriveWise coach</strong><span>Four-way stop guidance</span></div>
+                <span className="preview-status"><i /> Practice mode</span>
+              </div>
+              <div className="preview-question"><span>You</span><p>When do I go at a four-way stop?</p></div>
+              <div className="preview-answer">
+                <span className="preview-answer-label">DriveWise coach</span>
+                <p>Come to a complete stop, then yield to any vehicle that arrived first. If two vehicles arrive together, the vehicle on the right generally goes first.</p>
+                <div className="preview-citation">Georgia Driver’s Manual <span>Source reference</span></div>
+              </div>
+              <div className="preview-input"><span>Ask about a driving rule…</span><button type="button" aria-label="Ask">↗</button></div>
+            </div>
+          </section>
+
+          <section className="editorial-section simulator-section">
+            <div className="simulator-preview" id="landing-simulator">
+              <figure className="intersection-preview">
+                <img
+                  src="/images/intersection-preview.webp"
+                  alt="Cars and pedestrians at an urban intersection with marked lanes and traffic signals"
+                  loading="lazy"
+                />
+                <figcaption className="preview-photo-credit">
+                  Photo by <a href="https://unsplash.com/photos/people-walk-on-a-city-street-near-buildings-JW2I_a6UqZI" target="_blank" rel="noreferrer">Zoshua Colah</a> / Unsplash
+                </figcaption>
+              </figure>
+            </div>
+            <div className="editorial-copy">
+              <p className="editorial-kicker">02 / INTERACTIVE DEMONSTRATIONS</p>
+              <h2>See it.<br />Understand it.<br />Practice it.</h2>
+              <p>Follow right-of-way decisions, vehicle positions, and timing in a focused intersection walkthrough.</p>
+              <button type="button" className="text-action" onClick={() => startLearning('scene')}>Open driving simulator <span>↗</span></button>
+            </div>
+          </section>
+
+          <section className="editorial-section parking-section">
+            <div className="editorial-copy">
+              <p className="editorial-kicker">03 / PARKING PRACTICE</p>
+              <h2>Every space.<br />A clearer sequence.</h2>
+              <p>Move through parallel, perpendicular, reverse, and angle parking with a visual path and step-by-step guidance.</p>
+              <button type="button" className="text-action" onClick={openParkingSimulator}>Open parking simulator <span>↗</span></button>
+            </div>
+            <figure className="parking-preview">
+              <img
+                src="/images/parallel-parking-preview.webp"
+                alt="Cars parked along a narrow curbside street, illustrating parallel parking"
+                loading="lazy"
+              />
+              <div className="parking-preview-label"><span>Learning sequence</span><strong>Parallel parking</strong></div>
+              <figcaption className="preview-photo-credit">
+                Photo by <a href="https://unsplash.com/photos/parked-cars-along-narrow-street-hThwZhGOZ3Y" target="_blank" rel="noreferrer">Mo Darasi</a> / Unsplash
+              </figcaption>
+            </figure>
+          </section>
+
+          <section className="landing-final">
+            <p className="editorial-kicker">READY WHEN YOU ARE</p>
+            <h2>Build confidence<br />before the road does.</h2>
+            <button type="button" className="landing-primary" onClick={() => startLearning('conversation')}>Start learning <span>↗</span></button>
+          </section>
+        </main>
+        <footer><span className="footer-brand">DriveWise <small>AI</small></span><span>Practice makes safer decisions. <i>Always follow local traffic laws.</i></span><span className="footer-local"><i />Local practice experience</span></footer>
+      </div>
+    );
+  }
+
   return (
-    <div className="app-shell">
-      <header className="topbar">
-        <a className="brand" href="#top" aria-label="DriveWise AI home">
-          <span className="brand-mark" aria-hidden="true">↗</span><span>DriveWise <small>AI</small></span>
+    <div className="app-shell unified-app">
+      <header className="topbar unified-topbar">
+        <a className="brand" href="/" aria-label="DriveWise AI home">
+          <span className="brand-mark" aria-hidden="true">DW</span><span>DriveWise <small>AI</small></span>
         </a>
-        <div className="topbar-right">
-          <span className="practice-tag"><i />Practice mode</span>
-          <a href="#quick-rules" onClick={() => setExperience('lesson')}>Quick rules <span>↗</span></a>
-          <a href={ADMIN_URL}>Admin <span>↗</span></a>
-          <a href="/developer/">Developer <span>↗</span></a>
-        </div>
+        <nav className="unified-nav" aria-label="Application navigation">
+          <button type="button" onClick={() => setLanding(true)}>Home</button>
+          <button
+            type="button"
+            className={experience === 'lesson' ? 'active' : ''}
+            onClick={() => setExperience('lesson')}
+          >
+            AI Instructor
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setExperience('lesson');
+              window.requestAnimationFrame(() => document.getElementById('scene')?.scrollIntoView({ behavior: 'smooth' }));
+            }}
+          >
+            Driving Simulator
+          </button>
+          <button
+            type="button"
+            className={experience === 'parking' ? 'active' : ''}
+            onClick={openParkingSimulator}
+          >
+            Parking Simulator
+          </button>
+          <a href="/developer/">Developer Portal</a>
+        </nav>
+        <a className="unified-admin" href={ADMIN_URL} aria-label="Open Django admin">Admin <span>↗</span></a>
       </header>
-      <nav className="main-nav" aria-label="Main navigation">
-        <button
-          className={experience === 'lesson' ? 'nav-active' : ''}
-          type="button"
-          aria-current={experience === 'lesson' ? 'page' : undefined}
-          onClick={() => setExperience('lesson')}
-        >
-          Learning Studio
-        </button>
-        <a href="#sample-prompts" onClick={() => setExperience('lesson')}>Practice prompts</a>
-        <a href="#scene" onClick={() => setExperience('lesson')}>Intersection scene</a>
-        <button
-          className={`parking-nav-option${experience === 'parking' ? ' nav-active' : ''}`}
-          type="button"
-          aria-current={experience === 'parking' ? 'page' : undefined}
-          onClick={openParkingSimulator}
-        >
-          Parking Simulator
-        </button>
-      </nav>
       <main id="top">
         {experience === 'lesson' ? (
           <>
-            <section className="hero" id="studio">
-              <div className="hero-content">
-                <div className="eyebrow"><span className="eyebrow-dot" />LEARNING STUDIO <span>/</span> RIGHT-OF-WAY BASICS</div>
-                <h1>Make your next move<br /><em>with confidence.</em></h1>
-                <p>Practice four-way-stop decisions with a calm driving coach and a clear intersection walkthrough.</p>
-                <div className="hero-actions"><a className="hero-button" href="#conversation">Continue practice <span>↗</span></a><a className="hero-link" href="#scene">Explore the intersection <span>↓</span></a></div>
+            <section className="instructor-header" id="studio">
+              <div>
+                <p className="section-kicker">DRIVEWISE LEARNING / 01</p>
+                <h1>AI Driving Instructor</h1>
               </div>
-              <div className="hero-art" aria-hidden="true"><div className="sun-disc" /><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="mini-road"><span /><i /><b>STOP</b></div><div className="hero-car">DW</div><div className="spark spark-one">✦</div><div className="spark spark-two">✳</div><span className="art-label">A LITTLE PRACTICE<br />GOES A LONG WAY</span></div>
+              <div className="lesson-context">
+                <span>Current lesson</span>
+                <strong>Four-way stop fundamentals</strong>
+              </div>
             </section>
-            <div className="section-intro"><div><span className="section-kicker">TODAY’S LESSON</span><h2>Four-way stop fundamentals</h2></div><span className="lesson-progress">LESSON 01 <i /> FOUR-WAY STOP</span></div>
           </>
         ) : (
           <section className="parking-welcome">
             <div>
               <span className="section-kicker">DRIVING SKILLS</span>
-              <h1>Parking, made easier to see.</h1>
+              <h1>{parkingOpened ? 'Parking, made easier to see.' : 'Choose a parking exercise.'}</h1>
               <p>Explore a maneuver, follow the path, and pause on any step to learn at your own pace.</p>
             </div>
             <button type="button" className="parking-back-button" onClick={() => setExperience('lesson')}>
@@ -103,22 +251,19 @@ export default function LearningWorkspace() {
               scenarioId={scenarioId}
               autoPlayKey={intersectionAutoPlayKey}
             />
-          ) : parkingOpened ? (
+          ) : (
             <ParkingSimulator
               scenarioId={parkingScenarioId}
               onScenarioChange={setParkingScenarioId}
+              showSelector={!parkingOpened}
+              onSelectScenario={selectParkingScenario}
+              onBackToSelector={() => setParkingOpened(false)}
               autoPlayRequest={parkingAutoPlayRequest}
               onAutoPlayRequestConsumed={() => setParkingAutoPlayRequest(false)}
             />
-          ) : null}
+          )}
         </div>
 
-        {experience === 'lesson' && (
-          <section className="quick-rules" id="quick-rules">
-            <div className="rules-heading"><span className="rules-icon">✦</span><div><span className="section-kicker">KEEP IN MIND</span><h2>Three things before you go</h2></div></div>
-            <div className="rule-list"><div><b>01</b><span>Come to a complete stop.</span></div><div><b>02</b><span>Check every approach and the crosswalk.</span></div><div><b>03</b><span>Move only when it’s your turn and safe.</span></div></div>
-          </section>
-        )}
       </main>
       <footer><span className="footer-brand">DriveWise <small>AI</small></span><span>Practice makes safer decisions. <i>Always follow local traffic laws.</i></span><span className="footer-local"><i />Local practice experience</span></footer>
     </div>

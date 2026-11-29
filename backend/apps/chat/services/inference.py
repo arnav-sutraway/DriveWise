@@ -91,11 +91,18 @@ class ClaudeCodeInference:
 
 
 def get_llm() -> LLMInference:
+    from apps.knowledge.models import SystemConfiguration
+
+    runtime = SystemConfiguration.objects.first()
     if settings.RAG_LLM == "gemini":
         if not settings.GEMINI_API_KEY:
             raise ConfigurationError("GEMINI_API_KEY is not set (see backend/.env.example).")
-        return GeminiInference(settings.GEMINI_API_KEY, settings.RAG_CHAT_MODEL)
+        model = runtime.llm_model.strip() if runtime and runtime.llm_model.strip() \
+            else settings.RAG_CHAT_MODEL
+        return GeminiInference(settings.GEMINI_API_KEY, model)
     if settings.RAG_LLM == "claude_code":
-        return ClaudeCodeInference(settings.CLAUDE_CODE_BIN, settings.CLAUDE_CODE_MODEL,
+        model = runtime.llm_model.strip() if runtime and runtime.llm_model.strip() \
+            else settings.CLAUDE_CODE_MODEL
+        return ClaudeCodeInference(settings.CLAUDE_CODE_BIN, model,
                                    settings.CLAUDE_CODE_TIMEOUT_SECONDS)
     raise ConfigurationError(f"Unknown RAG_LLM: {settings.RAG_LLM!r}")

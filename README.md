@@ -36,7 +36,7 @@ python manage.py runserver
 
 1. Get a free Gemini API key at https://aistudio.google.com/apikey and put it in `backend/.env` (never commit `.env`).
 2. Put local PDFs or UTF-8 `.txt`/`.md` files in `backend/data/manuals/`.
-3. Run `python manage.py ingest_documents --state Georgia --edition 2026`. Re-running replaces the same files. Changing the embedding model requires re-ingesting.
+3. Run `python manage.py ingest_documents --state Georgia --edition 2026`. Re-running replaces the same files. If you change the embedding model outside the Developer Portal, re-ingest the dataset so its vectors use the new model.
 4. To ingest a public web page, set its exact hostname in `KNOWLEDGE_ALLOWED_HOSTS` in `backend/.env` (for example `KNOWLEDGE_ALLOWED_HOSTS=dds.georgia.gov`), then run `python manage.py ingest_url https://dds.georgia.gov/... --state Georgia --edition 2026`. Only HTTPS pages from explicitly allowlisted hosts are fetched; redirects and non-public DNS addresses are rejected.
 
 Besides the two driver's manuals, `backend/data/manuals/` holds Georgia traffic law and Atlanta scooter rules: Georgia Code Title 40 Chapter 6 (Uniform Rules of the Road) and the § 40-1-1 definitions as statute-only Markdown (Public.Resource.Org release of November 2022, so later amendments are missing), the Georgia DPS low-speed and small vehicles guide (July 2024), Atlanta's dockless scooter ordinance 18-O-1322, and the City of Atlanta's scooter rider rules. The DPS guide and the Atlanta "Move Smart" flyer are table/column layouts that extract poorly, so they are ingested as faithful Markdown transcriptions; their original PDFs are kept in `backend/data/manuals/sources/`, which `ingest_documents` skips because it does not read subfolders.
@@ -231,6 +231,31 @@ authentication and `is_staff` authorization protect every Developer API
 endpoint; regular accounts receive HTTP 403 and unauthenticated requests receive
 HTTP 401. Public registration is not enabled.
 
+Knowledge sources can be edited in place: metadata-only edits preserve the
+existing index, while source-text edits rebuild that document's chunks and
+embeddings using the active chunk settings. New uploads, text, URL ingestion,
+deletion, and reprocessing use the same persistent document/chunk tables the
+chat retriever reads. URL ingestion requires the target HTTPS hostname in
+`KNOWLEDGE_ALLOWED_HOSTS`.
+
+The configuration page's chunk size and overlap apply to future ingestion and
+reprocessing. Retrieval settings apply to chat immediately. Changing the
+embedding model re-embeds the current chunk index before saving the setting;
+this can use provider quota and take time for large datasets. Chat model changes
+apply to subsequent responses.
+
+Response evaluations compare each generated answer with its expected answer
+using cosine similarity from the active embedding provider. Each result records
+the similarity score and the configurable pass threshold, as well as required
+concepts, expected sources, retrieval context, grounding, and visualization
+checks. Run details show expected and generated answers and the reasons a case
+failed. The local `hashing` provider is a keyword-overlap approximation; use the
+configured production embedding provider for meaningful semantic evaluation.
+Evaluation runs are synchronous and call the configured chat and embedding
+providers for each case. Large suites can exceed hosting request timeouts or
+provider quotas; keep production suites modest or add a background job worker
+before scaling them.
+
 For the Vercel deployment, `/developer/` is rewritten to the SPA entry point and
 the Developer API is proxied to the configured PythonAnywhere backend. Deploy
 the backend changes and run `python manage.py migrate` there before using the
@@ -238,3 +263,8 @@ portal; create a staff account with `python manage.py createsuperuser`. Set
 `DJANGO_CSRF_TRUSTED_ORIGINS=https://drive-wise-beryl.vercel.app` in the backend
 environment (and retain secure cookies with `DJANGO_DEBUG=false`) to allow
 session login through the Vercel origin.
+
+The current Django settings use SQLite (`SQLITE_PATH` can select its file).
+Keep that file on persistent host storage and back it up; SQLite is intended
+for local development and is not suitable for horizontally scaled,
+high-concurrency production workloads.

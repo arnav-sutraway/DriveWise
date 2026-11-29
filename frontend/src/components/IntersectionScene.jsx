@@ -124,7 +124,7 @@ function Vehicle({ vehicle, phase, firstVehicle, elapsed }) {
 function Scene({ phase, firstVehicle, elapsed }) {
   return (
     <>
-      <color attach="background" args={['#e9f1f5']} />
+      <color attach="background" args={['#262d32']} />
       <ambientLight intensity={1.35} />
       <directionalLight position={[5, 8, 5]} intensity={2} castShadow />
       <Road />

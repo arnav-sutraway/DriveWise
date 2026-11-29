@@ -97,13 +97,25 @@ def _normalize(vector) -> list[float]:
     return [float(v) / norm for v in vector]
 
 
-def get_embedder() -> EmbeddingGenerator:
+def active_embedding_model() -> str:
+    """Return the persisted Gemini model override or the environment default."""
+    from apps.knowledge.models import SystemConfiguration
+
+    runtime = SystemConfiguration.objects.first()
+    return runtime.embedding_model.strip() if runtime and runtime.embedding_model.strip() \
+        else settings.RAG_EMBEDDING_MODEL
+
+
+def get_embedder(model_override: str | None = None) -> EmbeddingGenerator:
     provider = settings.RAG_EMBEDDER
     if provider == "hashing":
         return HashingEmbedder()
     if provider == "gemini":
         if not settings.GEMINI_API_KEY:
             raise ConfigurationError("GEMINI_API_KEY is not set (see backend/.env.example).")
-        return GeminiEmbedder(settings.GEMINI_API_KEY, settings.RAG_EMBEDDING_MODEL,
+        model = model_override or active_embedding_model()
+        if not model.strip():
+            raise ConfigurationError("An embedding model must be configured.")
+        return GeminiEmbedder(settings.GEMINI_API_KEY, model,
                               settings.RAG_EMBEDDING_DIMENSIONS)
     raise ConfigurationError(f"Unknown RAG_EMBEDDER: {provider!r}")
