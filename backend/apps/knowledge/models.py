@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 
@@ -54,6 +55,7 @@ class SystemConfiguration(models.Model):
     chunk_overlap = models.PositiveIntegerField(default=40)
     top_k = models.PositiveIntegerField(default=5)
     similarity_threshold = models.FloatField(default=0.55)
+    answer_similarity_threshold = models.FloatField(default=0.75)
     embedding_model = models.CharField(max_length=255, blank=True)
     llm_model = models.CharField(max_length=255, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -64,7 +66,11 @@ class SystemConfiguration(models.Model):
 
     @classmethod
     def current(cls):
-        return cls.objects.first() or cls.objects.create(pk=1)
+        return cls.objects.first() or cls.objects.create(
+            pk=1,
+            top_k=settings.RAG_TOP_K,
+            similarity_threshold=settings.RAG_MIN_SCORE,
+        )
 
 
 class EvaluationTest(models.Model):
@@ -97,10 +103,16 @@ class EvaluationResult(models.Model):
     question = models.TextField()
     expected_answer = models.TextField()
     actual_answer = models.TextField(blank=True)
+    expected_sources = models.TextField(blank=True)
+    expected_visualization = models.CharField(max_length=128, blank=True)
+    cited_sources = models.JSONField(default=list)
     retrieved_sources = models.JSONField(default=list)
     retrieved_chunks = models.JSONField(default=list)
     concepts_covered = models.JSONField(default=list)
     concepts_missing = models.JSONField(default=list)
+    answer_similarity = models.FloatField(null=True, blank=True)
+    answer_similarity_threshold = models.FloatField(null=True, blank=True)
+    scoring_error = models.TextField(blank=True)
     cited_relevant_source = models.BooleanField(default=False)
     visualization_selected = models.CharField(max_length=128, blank=True)
     execution_time_ms = models.PositiveIntegerField(default=0)

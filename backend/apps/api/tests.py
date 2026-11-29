@@ -1,3 +1,4 @@
+import json
 from io import BytesIO
 from unittest import mock
 
@@ -420,3 +421,220 @@ class SourceLinkTests(TestCase):
             self.assertEqual(self.client.get(f"/api/v1/documents/{document.pk}/file/").status_code, 404)
         self.assertEqual(self.client.get("/api/v1/documents/999999/file/").status_code, 404)
         self.assertEqual(self.client.post(f"/api/v1/documents/{outside.pk}/file/").status_code, 405)
+
+
+class SemanticAnswerSimilarityTests(TestCase):
+    def test_similarity_uses_cosine_and_handles_empty_answers(self):
+        from apps.knowledge.services.evaluation import semantic_answer_similarity
+
+        class Embedder:
+            def embed_documents(self, texts):
+                return [[1, 0], [0.8, 0.6]]
+
+        self.assertAlmostEqual(
+            semantic_answer_similarity("Expected answer", "Paraphrase", Embedder()), 0.8
+        )
+        self.assertEqual(semantic_answer_similarity("", "Actual", Embedder()), 0)
+
+    @override_settings(RAG_TOP_K=9, RAG_MIN_SCORE=0.28)
+    def test_initial_runtime_configuration_uses_environment_retrieval_values(self):
+        from apps.knowledge.models import SystemConfiguration
+
+        config = SystemConfiguration.current()
+
+        self.assertEqual(config.top_k, 9)
+        self.assertEqual(config.similarity_threshold, 0.28)
+
+
+@override_settings(RAG_EMBEDDER="hashing")
+class DeveloperPortalApiTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        user = get_user_model().objects.create_user(
+            username="portal-test", password="test-password", is_staff=True
+        )
+        self.client.force_login(user)
+
+    @override_settings(KNOWLEDGE_ALLOWED_HOSTS=[])
+    def test_url_operations_explain_missing_ingestion_allowlist(self):
+        payload = json.dumps({"url": "https://dds.georgia.gov/manual"})
+        for path in (
+            "/api/v1/developer/ingest/url/preview/",
+            "/api/v1/developer/ingest/url/",
+        ):
+            with self.subTest(path=path):
+                response = self.client.post(
+                    path, data=payload, content_type="application/json"
+                )
+                self.assertEqual(response.status_code, 503)
+                self.assertIn("KNOWLEDGE_ALLOWED_HOSTS", response.json()["detail"])
+
+    def test_document_edit_reindexes_changed_source_with_active_chunk_settings(self):
+        from apps.knowledge.models import Document, SystemConfiguration
+
+        SystemConfiguration.objects.create(chunk_size=15, chunk_overlap=0)
+        document = ingest_pages(
+            [RawPage(" ".join(f"old{number}" for number in range(15)))],
+            title="Old title",
+            source_path="upload:manual.txt",
+            embedder=HashingEmbedder(),
+        )
+        new_text = " ".join(f"rule{number}" for number in range(30))
+
+        response = self.client.patch(
+            f"/api/v1/developer/documents/{document.pk}/",
+            data=json.dumps({"title": "Updated title", "raw_text": new_text}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertTrue(response.json()["reindexed"])
+        updated = Document.objects.get(source_path="upload:manual.txt")
+        self.assertEqual(updated.title, "Updated title")
+        self.assertEqual(updated.raw_text, new_text)
+        self.assertEqual(updated.chunks.count(), 2)
+
+    def test_document_metadata_edit_does_not_reembed_source(self):
+        from apps.knowledge.models import Document
+
+        document = ingest_pages(
+            [RawPage(RIGHT_OF_WAY_PAGE)],
+            title="Manual",
+            source_path="manual.md",
+            embedder=HashingEmbedder(),
+        )
+        original_chunk_ids = list(document.chunks.values_list("id", flat=True))
+
+        response = self.client.patch(
+            f"/api/v1/developer/documents/{document.pk}/",
+            data=json.dumps({"category": "rules"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["category"], "rules")
+        self.assertEqual(list(document.chunks.values_list("id", flat=True)), original_chunk_ids)
+
+    def test_embedding_model_change_reindexes_chunks_before_saving_model(self):
+        from django.test import override_settings
+        from apps.knowledge.models import Chunk, Document, SystemConfiguration
+
+        config = SystemConfiguration.objects.create(embedding_model="old-model")
+        document = Document.objects.create(title="Manual")
+        chunk = Chunk.objects.create(document=document, position=0, text="Rule text", embedding=[1, 0])
+
+        class Embedder:
+            def embed_documents(self, texts):
+                return [[0, 1] for _ in texts]
+
+        values = {
+            "chunk_size": 220,
+            "chunk_overlap": 40,
+            "top_k": 5,
+            "similarity_threshold": 0.55,
+            "answer_similarity_threshold": 0.75,
+            "embedding_model": "new-model",
+            "llm_model": "test-llm",
+        }
+        with override_settings(RAG_EMBEDDER="gemini", GEMINI_API_KEY="test-key"):
+            with mock.patch("apps.api.views.get_embedder", return_value=Embedder()):
+                response = self.client.post(
+                    "/api/v1/developer/config/",
+                    data=json.dumps(values),
+                    content_type="application/json",
+                )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["reindexed_chunks"], 1)
+        chunk.refresh_from_db()
+        config.refresh_from_db()
+        self.assertEqual(chunk.embedding, [0, 1])
+        self.assertEqual(config.embedding_model, "new-model")
+
+    def test_persisted_model_choices_drive_embedding_and_generation(self):
+        from django.test import override_settings
+        from apps.chat.services.inference import get_llm
+        from apps.knowledge.models import SystemConfiguration
+        from apps.knowledge.services.embedding_generation import get_embedder
+
+        SystemConfiguration.objects.create(
+            embedding_model="configured-embedding",
+            llm_model="configured-chat",
+        )
+        with override_settings(
+            RAG_EMBEDDER="gemini",
+            RAG_LLM="gemini",
+            GEMINI_API_KEY="test-key",
+        ):
+            with mock.patch(
+                "apps.knowledge.services.embedding_generation.GeminiEmbedder"
+            ) as embedding_factory, mock.patch(
+                "apps.chat.services.inference.GeminiInference"
+            ) as llm_factory:
+                get_embedder()
+                get_llm()
+
+        self.assertEqual(embedding_factory.call_args.args[1], "configured-embedding")
+        self.assertEqual(llm_factory.call_args.args[1], "configured-chat")
+
+    def test_evaluation_passes_semantic_paraphrase_and_fails_below_threshold(self):
+        from apps.chat.services.rag import ChatResult
+        from apps.knowledge.models import Chunk, Document, EvaluationTest, SystemConfiguration
+        from apps.knowledge.services.vector_retrieval import RetrievedChunk
+
+        SystemConfiguration.objects.create(answer_similarity_threshold=0.75)
+        document = Document.objects.create(title="Georgia Driver's Manual")
+        chunk = Chunk.objects.create(document=document, position=0, text="Manual rule", embedding=[1])
+        retrieved = RetrievedChunk(chunk, 0.9)
+        tests = [
+            EvaluationTest.objects.create(question="Question one", expected_answer="high expected"),
+            EvaluationTest.objects.create(question="Question two", expected_answer="low expected"),
+        ]
+
+        class Embedder:
+            def embed_documents(self, texts):
+                if texts[0] == "low expected":
+                    return [[1, 0], [0.6, 0.8]]
+                return [[1, 0], [0.8, 0.6]]
+
+        def fake_answer(question, embedder=None):
+            return ChatResult(
+                answer="A safe, documented answer [1].",
+                grounded=True,
+                retrieved_chunks=[retrieved],
+            )
+
+        with mock.patch(
+            "apps.chat.services.rag.answer_question", side_effect=fake_answer
+        ), mock.patch(
+            "apps.knowledge.services.embedding_generation.get_embedder",
+            return_value=Embedder(),
+        ):
+            response = self.client.post(
+                "/api/v1/developer/evaluations/run/",
+                data=json.dumps({}),
+                content_type="application/json",
+            )
+
+        self.assertEqual(response.status_code, 201, response.content)
+        results = {result["test_id"]: result for result in response.json()["results"]}
+        self.assertAlmostEqual(response.json()["summary"]["average_answer_similarity"], 0.7)
+        self.assertTrue(results[tests[0].pk]["passed"])
+        self.assertAlmostEqual(results[tests[0].pk]["answer_similarity"], 0.8)
+        self.assertEqual(results[tests[0].pk]["expected_answer"], "high expected")
+        self.assertEqual(results[tests[0].pk]["actual_answer"], "A safe, documented answer [1].")
+        self.assertFalse(results[tests[1].pk]["passed"])
+        self.assertIn(
+            "answer_below_similarity_threshold",
+            results[tests[1].pk]["failure_categories"],
+        )
+
+    def test_evaluation_test_requires_expected_answer(self):
+        response = self.client.post(
+            "/api/v1/developer/tests/",
+            data=json.dumps({"question": "Known question", "expected_answer": " "}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 400)

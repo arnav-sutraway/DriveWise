@@ -115,7 +115,7 @@ export default function DeveloperPortal() {
   return (
     <div className="dev-shell">
       <aside className="dev-sidebar">
-        <div className="dev-brand"><span>DW</span><div>DriveWise <small>Developer</small></div></div>
+        <a className="dev-brand" href="/" aria-label="Return to the DriveWise landing page"><span>DW</span><div>DriveWise <small>Developer</small></div></a>
         <nav>
           {sections.map(item => (
             <button key={item} className={section === item ? 'active' : ''} onClick={() => setSection(item)}>
@@ -131,7 +131,7 @@ export default function DeveloperPortal() {
         {section === 'Dashboard' && <Dashboard data={dashboard} onNavigate={setSection} />}
         {section === 'Knowledge Base' && <KnowledgeBase documents={documents} refresh={refreshAll} notify={setMessage} />}
         {section === 'Data Ingestion' && <Ingestion refresh={refreshAll} notify={setMessage} />}
-        {section === 'Preprocessing' && <Preprocessing notify={setMessage} />}
+        {section === 'Preprocessing' && <Preprocessing config={config} notify={setMessage} />}
         {section === 'Response Evaluation' && <Evaluation tests={tests} runs={runs} refresh={refreshAll} notify={setMessage} />}
         {section === 'System Configuration' && <Configuration config={config} refresh={refreshAll} notify={setMessage} />}
       </main>
@@ -159,6 +159,38 @@ function Dashboard({ data, onNavigate }) {
 
 function KnowledgeBase({ documents, refresh, notify }) {
   const [search, setSearch] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  async function editDocument(id) {
+    try {
+      setEditing(await api(`/documents/${id}/`));
+    } catch (error) {
+      notify(error.message);
+    }
+  }
+
+  async function saveDocument(event) {
+    event.preventDefault();
+    setSaving(true);
+    const form = new FormData(event.currentTarget);
+    const payload = Object.fromEntries(form.entries());
+    if (payload.raw_text === editing.raw_text) delete payload.raw_text;
+    try {
+      const result = await api(`/documents/${editing.id}/`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      notify(result.reindexed ? 'Document source updated and re-indexed.' : 'Document details updated.');
+      setEditing(null);
+      refresh();
+    } catch (error) {
+      notify(error.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function removeDocument(id) {
     if (!window.confirm('Delete this document and all of its indexed chunks?')) return;
     try { await api(`/documents/${id}/`, { method: 'DELETE' }); notify('Document deleted.'); refresh(); }
@@ -170,9 +202,25 @@ function KnowledgeBase({ documents, refresh, notify }) {
   }
   const visible = documents.filter(doc => `${doc.title} ${doc.category} ${doc.source_organization}`.toLowerCase().includes(search.toLowerCase()));
   return <section className="dev-panel">
+    {editing && <form className="dev-edit-document" key={editing.id} onSubmit={saveDocument}>
+      <div className="dev-table-tools"><h2>Edit knowledge source</h2><button type="button" className="dev-secondary" onClick={() => setEditing(null)}>Cancel</button></div>
+      <div className="dev-two">
+        <Field label="Title"><input name="title" defaultValue={editing.title} required /></Field>
+        <Field label="Category"><input name="category" defaultValue={editing.category} /></Field>
+        <Field label="Source organization"><input name="source_organization" defaultValue={editing.source_organization} /></Field>
+        <Field label="Jurisdiction"><input name="jurisdiction" defaultValue={editing.jurisdiction} /></Field>
+        <Field label="State"><input name="state" defaultValue={editing.state} /></Field>
+        <Field label="Edition"><input name="edition" defaultValue={editing.edition} /></Field>
+      </div>
+      <Field label="Source URL"><input name="source_url" type="url" defaultValue={editing.source_url} /></Field>
+      <Field label="Description"><textarea name="description" rows="3" defaultValue={editing.description} /></Field>
+      <Field label="Source text"><textarea name="raw_text" rows="10" defaultValue={editing.raw_text} /></Field>
+      <p className="dev-edit-hint">Changing source text re-creates its chunks and embeddings using the active preprocessing settings.</p>
+      <button className="dev-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+    </form>}
     <div className="dev-table-tools"><h2>Documents</h2><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search documents…" /></div>
     <div className="dev-table-wrap"><table className="dev-table"><thead><tr><th>Name</th><th>Category</th><th>Status</th><th>Chunks</th><th>Uploaded</th><th></th></tr></thead>
-      <tbody>{visible.map(doc => <tr key={doc.id}><td><strong>{doc.title}</strong><small>{doc.source_url || doc.source_path}</small></td><td>{doc.category || '—'}</td><td><span className={`dev-status ${doc.processing_status}`}>{doc.processing_status}</span></td><td>{doc.chunk_count}</td><td>{new Date(doc.created_at).toLocaleDateString()}</td><td className="dev-row-actions"><button onClick={() => reprocess(doc.id)}>Reprocess</button><button className="danger" onClick={() => removeDocument(doc.id)}>Delete</button></td></tr>)}</tbody>
+      <tbody>{visible.map(doc => <tr key={doc.id}><td><strong>{doc.title}</strong><small>{doc.source_url || doc.source_path}</small></td><td>{doc.category || '—'}</td><td><span className={`dev-status ${doc.processing_status}`}>{doc.processing_status}</span></td><td>{doc.chunk_count}</td><td>{new Date(doc.created_at).toLocaleDateString()}</td><td className="dev-row-actions"><button onClick={() => editDocument(doc.id)}>Edit</button><button onClick={() => reprocess(doc.id)}>Reprocess</button><button className="danger" onClick={() => removeDocument(doc.id)}>Delete</button></td></tr>)}</tbody>
     </table></div>
     {!visible.length && <p className="dev-empty">No matching documents.</p>}
   </section>;
@@ -186,7 +234,7 @@ function Ingestion({ refresh, notify }) {
   async function submitFiles(event) {
     event.preventDefault(); setBusy(true);
     const form = new FormData(event.currentTarget);
-    try { const result = await api('/ingest/upload/', { method: 'POST', body: form }); notify(result.results.map(item => `${item.name}: ${item.status}`).join(' · ')); refresh(); }
+    try { const result = await api('/ingest/upload/', { method: 'POST', body: form }); notify(result.results.map(item => `${item.name}: ${item.status}${item.error ? ` (${item.error})` : ''}`).join(' · ')); refresh(); }
     catch (error) { notify(error.message); } finally { setBusy(false); }
   }
   async function submitText(event) {
@@ -233,7 +281,7 @@ function Ingestion({ refresh, notify }) {
   </section>;
 }
 
-function Preprocessing({ notify }) {
+function Preprocessing({ config, notify }) {
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   async function submit(event) {
@@ -249,7 +297,7 @@ function Preprocessing({ notify }) {
   return <section className="dev-grid">
     <form className="dev-panel" onSubmit={submit}><h2>Preprocessing settings</h2>
       <Field label="Source text"><textarea name="text" rows="12" required /></Field>
-      <div className="dev-two"><Field label="Chunk size (words)"><input name="chunk_size" type="number" min="15" max="2000" defaultValue="220" /></Field><Field label="Overlap (words)"><input name="chunk_overlap" type="number" min="0" defaultValue="40" /></Field></div>
+      <div className="dev-two"><Field label="Chunk size (words)"><input name="chunk_size" type="number" min="15" max="2000" defaultValue={config?.chunk_size ?? 220} /></Field><Field label="Overlap (words)"><input name="chunk_overlap" type="number" min="0" defaultValue={config?.chunk_overlap ?? 40} /></Field></div>
       <button className="dev-primary" disabled={busy}>{busy ? 'Processing…' : 'Preview chunks'}</button>
     </form>
     <div className="dev-panel"><h2>Processed preview</h2>
@@ -263,35 +311,84 @@ function Preprocessing({ notify }) {
 }
 
 function Evaluation({ tests, runs, refresh, notify }) {
+  const [editingTest, setEditingTest] = useState(null);
+  const [selectedRun, setSelectedRun] = useState(null);
+  const [formBusy, setFormBusy] = useState(false);
+  const [runBusy, setRunBusy] = useState(false);
+
   async function submitTest(event) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    try { await api('/tests/', { method: 'POST', body: JSON.stringify(Object.fromEntries(form.entries())) }); notify('Test case created.'); event.currentTarget.reset(); refresh(); }
-    catch (error) { notify(error.message); }
+    setFormBusy(true);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    try {
+      const method = editingTest ? 'PATCH' : 'POST';
+      const path = editingTest ? `/tests/${editingTest.id}/` : '/tests/';
+      await api(path, { method, body: JSON.stringify(Object.fromEntries(form.entries())) });
+      notify(editingTest ? 'Test case updated.' : 'Test case created.');
+      setEditingTest(null);
+      formElement.reset();
+      refresh();
+    } catch (error) { notify(error.message); } finally { setFormBusy(false); }
   }
   async function removeTest(id) {
     if (!window.confirm('Delete this test case?')) return;
     try { await api(`/tests/${id}/`, { method: 'DELETE' }); refresh(); } catch (error) { notify(error.message); }
   }
   async function runTests(testId) {
+    setRunBusy(true);
     try {
-      const body = testId ? { test_ids: [testId] } : {};
-      await api('/evaluations/run/', { method: 'POST', body: JSON.stringify(body) });
+      const body = {
+        name: `${testId ? 'Single test' : 'Evaluation suite'} · ${new Date().toLocaleString()}`,
+        ...(testId ? { test_ids: [testId] } : {}),
+      };
+      setSelectedRun(await api('/evaluations/run/', { method: 'POST', body: JSON.stringify(body) }));
       notify(testId ? 'Test rerun complete.' : 'Evaluation suite complete.'); refresh();
-    } catch (error) { notify(error.message); }
+    } catch (error) { notify(error.message); } finally { setRunBusy(false); }
+  }
+  async function viewRun(id) {
+    try {
+      setSelectedRun(await api(`/evaluations/?run=${id}`));
+    } catch (error) {
+      notify(error.message);
+    }
   }
   return <section className="dev-evaluation">
-    <div className="dev-panel"><div className="dev-table-tools"><h2>Test cases</h2><button className="dev-primary" onClick={() => runTests()}>Run full suite</button></div>
-      <div className="dev-table-wrap"><table className="dev-table"><thead><tr><th>Question</th><th>Category</th><th>Concepts</th><th></th></tr></thead><tbody>{tests.map(test => <tr key={test.id}><td><strong>{test.question}</strong></td><td>{test.category || '—'}</td><td>{test.required_concepts || '—'}</td><td className="dev-row-actions"><button onClick={() => runTests(test.id)}>Run</button><button className="danger" onClick={() => removeTest(test.id)}>Delete</button></td></tr>)}</tbody></table></div>
+    <div className="dev-panel"><div className="dev-table-tools"><h2>Test cases</h2><button className="dev-primary" disabled={runBusy || !tests.length} onClick={() => runTests()}>{runBusy ? 'Running…' : 'Run full suite'}</button></div>
+      <div className="dev-table-wrap"><table className="dev-table"><thead><tr><th>Question</th><th>Category</th><th>Concepts</th><th></th></tr></thead><tbody>{tests.map(test => <tr key={test.id}><td><strong>{test.question}</strong></td><td>{test.category || '—'}</td><td>{test.required_concepts || '—'}</td><td className="dev-row-actions"><button disabled={runBusy} onClick={() => runTests(test.id)}>Run</button><button onClick={() => setEditingTest(test)}>Edit</button><button className="danger" onClick={() => removeTest(test.id)}>Delete</button></td></tr>)}</tbody></table></div>
       {!tests.length && <p className="dev-empty">No test cases yet.</p>}
     </div>
-    <form className="dev-panel" onSubmit={submitTest}><h2>Create test case</h2>
-      <Field label="Test question"><textarea name="question" required /></Field><Field label="Expected answer"><textarea name="expected_answer" required /></Field>
-      <div className="dev-two"><Field label="Category"><input name="category" placeholder="parking, intersections, highway, emergencies" /></Field><Field label="Expected source documents"><input name="expected_sources" /></Field></div>
-      <div className="dev-two"><Field label="Required concepts"><input name="required_concepts" placeholder="comma-separated" /></Field><Field label="Expected visualization scenario"><input name="expected_visualization" /></Field></div>
-      <Field label="Description"><textarea name="description" /></Field><button className="dev-primary">Create test case</button>
+    <form className="dev-panel" key={editingTest?.id || 'new-test'} onSubmit={submitTest}><h2>{editingTest ? 'Edit test case' : 'Create test case'}</h2>
+      <Field label="Test question"><textarea name="question" required defaultValue={editingTest?.question || ''} /></Field><Field label="Expected answer"><textarea name="expected_answer" required defaultValue={editingTest?.expected_answer || ''} /></Field>
+      <div className="dev-two"><Field label="Category"><input name="category" placeholder="parking, intersections, highway, emergencies" defaultValue={editingTest?.category || ''} /></Field><Field label="Expected source documents"><input name="expected_sources" defaultValue={editingTest?.expected_sources || ''} /></Field></div>
+      <div className="dev-two"><Field label="Required concepts"><input name="required_concepts" placeholder="comma-separated" defaultValue={editingTest?.required_concepts || ''} /></Field><Field label="Expected visualization scenario"><input name="expected_visualization" defaultValue={editingTest?.expected_visualization || ''} /></Field></div>
+      <Field label="Description"><textarea name="description" defaultValue={editingTest?.description || ''} /></Field>
+      <p className="dev-edit-hint">A case passes only when its answer similarity meets the configured threshold and its grounding, source, concept, and visualization checks succeed.</p>
+      <div className="dev-actions"><button className="dev-primary" disabled={formBusy}>{formBusy ? 'Saving…' : editingTest ? 'Save test case' : 'Create test case'}</button>{editingTest && <button type="button" className="dev-secondary" onClick={() => setEditingTest(null)}>Cancel</button>}</div>
     </form>
-    <div className="dev-panel dev-span"><h2>Evaluation history</h2>{runs.length ? <div className="dev-table-wrap"><table className="dev-table"><thead><tr><th>Run</th><th>Total</th><th>Passed</th><th>Failed</th><th>Pass %</th><th>Date</th></tr></thead><tbody>{runs.map(run => <tr key={run.id}><td>{run.name}</td><td>{run.total_tests}</td><td>{run.passed_tests}</td><td>{run.failed_tests}</td><td>{run.pass_percentage}%</td><td>{new Date(run.started_at).toLocaleString()}</td></tr>)}</tbody></table></div> : <p className="dev-empty">No evaluation runs yet.</p>}</div>
+    <div className="dev-panel dev-span"><h2>Evaluation history</h2>{runs.length ? <div className="dev-table-wrap"><table className="dev-table"><thead><tr><th>Run</th><th>Total</th><th>Passed</th><th>Failed</th><th>Pass %</th><th>Avg answer match</th><th>Date</th><th></th></tr></thead><tbody>{runs.map(run => <tr key={run.id}><td>{run.name}</td><td>{run.total_tests}</td><td>{run.passed_tests}</td><td>{run.failed_tests}</td><td>{run.pass_percentage}%</td><td>{run.summary?.average_answer_similarity == null ? '—' : `${Math.round(run.summary.average_answer_similarity * 100)}%`}</td><td>{new Date(run.started_at).toLocaleString()}</td><td className="dev-row-actions"><button onClick={() => viewRun(run.id)}>Details</button></td></tr>)}</tbody></table></div> : <p className="dev-empty">No evaluation runs yet.</p>}</div>
+    {selectedRun && <section className="dev-panel dev-span dev-run-detail" aria-label="Evaluation run details">
+      <div className="dev-table-tools"><div><h2>{selectedRun.name}</h2><p>{selectedRun.passed_tests} passed · {selectedRun.failed_tests} failed · {selectedRun.pass_percentage}% overall · {selectedRun.summary?.average_answer_similarity == null ? 'No answer similarity scores' : `${Math.round(selectedRun.summary.average_answer_similarity * 100)}% average answer match`}</p></div><button className="dev-secondary" onClick={() => setSelectedRun(null)}>Close details</button></div>
+      {selectedRun.results?.length ? selectedRun.results.map(result => <details className="dev-eval-result" key={result.id}>
+        <summary><span className={`dev-result-status ${result.passed ? 'passed' : 'failed'}`}>{result.passed ? 'Passed' : 'Failed'}</span><span>{result.question}</span><strong>{result.answer_similarity == null ? 'Answer match not available' : `Answer match ${Math.round(result.answer_similarity * 100)}% / ${Math.round(result.answer_similarity_threshold * 100)}% required`}</strong></summary>
+        <div className="dev-eval-result-body">
+          {result.failure_categories?.length > 0 && <p className="dev-result-failures">Failures: {result.failure_categories.join(' · ')}</p>}
+          {result.scoring_error && <p className="dev-result-failures">Scoring error: {result.scoring_error}</p>}
+          <div className="dev-two">
+            <div><h3>Expected answer</h3><p>{result.expected_answer}</p></div>
+            <div><h3>Generated answer</h3><p>{result.actual_answer || 'No answer was returned.'}</p></div>
+          </div>
+          <p><strong>Similarity:</strong> {result.answer_similarity == null ? 'Not scored (this run predates semantic scoring).' : `${result.answer_similarity.toFixed(3)} (threshold ${result.answer_similarity_threshold.toFixed(2)})`}</p>
+          <p><strong>Concepts covered:</strong> {result.concepts_covered?.join(', ') || 'None specified'}</p>
+          <p><strong>Concepts missing:</strong> {result.concepts_missing?.join(', ') || 'None'}</p>
+          <p><strong>Expected sources:</strong> {result.expected_sources || 'No source requirement'}</p>
+          <p><strong>Cited sources:</strong> {result.cited_sources?.map(source => source.title).join(' · ') || 'None'}</p>
+          <p><strong>Expected visualization:</strong> {result.expected_visualization || 'No visualization requirement'}</p>
+          <p><strong>Retrieved sources:</strong> {result.retrieved_sources?.map(source => `${source.title}${source.page ? `, p. ${source.page}` : ''}`).join(' · ') || 'None'}</p>
+          <p><strong>Visualization:</strong> {result.visualization_selected || 'None'}</p>
+        </div>
+      </details>) : <p className="dev-empty">This run contains no test results.</p>}
+    </section>}
   </section>;
 }
 
@@ -303,7 +400,14 @@ function Configuration({ config, refresh, notify }) {
     const payload = Object.fromEntries(form.entries());
     payload.chunk_size = Number(payload.chunk_size); payload.chunk_overlap = Number(payload.chunk_overlap);
     payload.top_k = Number(payload.top_k); payload.similarity_threshold = Number(payload.similarity_threshold);
-    try { await api('/config/', { method: 'POST', body: JSON.stringify(payload) }); notify('Configuration updated.'); refresh(); }
+    payload.answer_similarity_threshold = Number(payload.answer_similarity_threshold);
+    try {
+      const result = await api('/config/', { method: 'POST', body: JSON.stringify(payload) });
+      notify(result.reindexed_chunks
+        ? `Configuration updated and ${result.reindexed_chunks} chunks re-embedded.`
+        : 'Configuration updated.');
+      refresh();
+    }
     catch (error) { notify(error.message); }
   }
   return <form className="dev-panel dev-config" onSubmit={submit}><h2>Active RAG configuration</h2>
@@ -312,8 +416,11 @@ function Configuration({ config, refresh, notify }) {
       <Field label="Chunk overlap"><input name="chunk_overlap" type="number" min="0" defaultValue={config.chunk_overlap} /></Field>
       <Field label="Retrieved chunks (top-k)"><input name="top_k" type="number" min="1" max="100" defaultValue={config.top_k} /></Field>
       <Field label="Similarity threshold"><input name="similarity_threshold" type="number" min="0" max="1" step="0.01" defaultValue={config.similarity_threshold} /></Field>
-      <Field label="Embedding model"><input name="embedding_model" defaultValue={config.embedding_model} /></Field>
+      <Field label="Embedding model"><input name="embedding_model" defaultValue={config.embedding_model} disabled={config.provider === 'hashing'} /></Field>
       <Field label="LLM model"><input name="llm_model" defaultValue={config.llm_model} /></Field>
-    </div><div className="dev-provider">Active embedding provider: <strong>{config.provider}</strong></div><button className="dev-primary">Save configuration</button>
+      <Field label="Expected-answer pass threshold"><input name="answer_similarity_threshold" type="number" min="0" max="1" step="0.01" defaultValue={config.answer_similarity_threshold} /></Field>
+    </div><div className="dev-provider">Active embedding provider: <strong>{config.provider}</strong></div>
+    <p className="dev-edit-hint">Chunk settings apply to new ingestion and reprocessing. Changing the embedding model re-embeds the current index before saving.</p>
+    <button className="dev-primary">Save configuration</button>
   </form>;
 }
