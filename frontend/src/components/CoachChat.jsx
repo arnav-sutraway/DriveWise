@@ -4,6 +4,7 @@ import { parkingScenarios } from '../data/parkingScenarios.js';
 import { askCoach } from '../services/chatApi.js';
 import { clearChatHistory, loadChatHistory, saveChatHistory } from '../services/chatHistory.js';
 import { normalizeSources, sourceLabel, splitCitations } from '../services/citations.js';
+import { answerStyleLabel } from '../services/intents.js';
 
 const linkProps = { target: '_blank', rel: 'noopener noreferrer' };
 
@@ -93,6 +94,9 @@ export default function CoachChat({ onVisualization }) {
         content: response.answer,
         reminder: response.reminder,
         sources: normalizeSources(response.sources),
+        // Only label real answers; "I couldn't find that" replies have no answer style.
+        intent: response.grounded ? response.intent : null,
+        intentLabel: response.grounded ? response.intent_label : null,
         visualization,
       }]);
     } catch (error) {
@@ -149,6 +153,11 @@ export default function CoachChat({ onVisualization }) {
                 <div className="message-author">
                   <span className="avatar avatar-small">DW</span>
                   DriveWise coach
+                  {answerStyleLabel(message.intent, message.intentLabel) && (
+                    <span className="intent-tag" title="Answer style chosen for this type of question">
+                      {answerStyleLabel(message.intent, message.intentLabel)}
+                    </span>
+                  )}
                   {message.visualization && (
                     <span className="verified-pill"><span />Demo opened</span>
                   )}

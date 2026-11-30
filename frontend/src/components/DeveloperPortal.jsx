@@ -110,7 +110,7 @@ export default function DeveloperPortal() {
     </main>
   );
 
-  const sections = ['Dashboard', 'Knowledge Base', 'Data Ingestion', 'Preprocessing', 'Response Evaluation', 'System Configuration'];
+  const sections = ['Dashboard', 'Knowledge Base', 'Data Ingestion', 'Preprocessing', 'Prompt Strategies', 'Response Evaluation', 'System Configuration'];
 
   return (
     <div className="dev-shell">
@@ -132,6 +132,7 @@ export default function DeveloperPortal() {
         {section === 'Knowledge Base' && <KnowledgeBase documents={documents} refresh={refreshAll} notify={setMessage} />}
         {section === 'Data Ingestion' && <Ingestion refresh={refreshAll} notify={setMessage} />}
         {section === 'Preprocessing' && <Preprocessing config={config} notify={setMessage} />}
+        {section === 'Prompt Strategies' && <PromptStrategies notify={setMessage} />}
         {section === 'Response Evaluation' && <Evaluation tests={tests} runs={runs} refresh={refreshAll} notify={setMessage} />}
         {section === 'System Configuration' && <Configuration config={config} refresh={refreshAll} notify={setMessage} />}
       </main>
@@ -423,4 +424,203 @@ function Configuration({ config, refresh, notify }) {
     <p className="dev-edit-hint">Chunk settings apply to new ingestion and reprocessing. Changing the embedding model re-embeds the current index before saving.</p>
     <button className="dev-primary">Save configuration</button>
   </form>;
+}
+
+// Prompt Strategies (story 8): add, edit, order, and test the chatbot's response types.
+function toDrafts(data) {
+  return Object.fromEntries(data.strategies.map(strategy => [strategy.intent, {
+    label: strategy.label,
+    description: strategy.description,
+    enabled: strategy.enabled,
+    instructions: strategy.instructions.join('\n'),
+    word_limit: String(strategy.word_limit),
+    trigger_phrases: strategy.trigger_phrases.join('\n'),
+  }]));
+}
+const checkOrderOf = data => data.strategies.filter(s => s.intent !== 'general').map(s => s.intent);
+
+function PromptStrategies({ notify }) {
+  const [data, setData] = useState(null);
+  const [drafts, setDrafts] = useState({});
+  const [order, setOrder] = useState([]);
+  const [newType, setNewType] = useState({ label: '', description: '' });
+  const [question, setQuestion] = useState('');
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  function load(next) { setData(next); setDrafts(toDrafts(next)); setOrder(checkOrderOf(next)); }
+  useEffect(() => { api('/prompts/').then(load).catch(error => notify(error.message)); }, []);
+
+  if (!data) return <div className="dev-loading">Loading prompt strategies…</div>;
+
+  const byIntent = Object.fromEntries(data.strategies.map(s => [s.intent, s]));
+  const savedDrafts = toDrafts(data);
+  const savedOrder = checkOrderOf(data);
+  const dirty = JSON.stringify(savedDrafts) !== JSON.stringify(drafts) || savedOrder.join() !== order.join();
+  const customCount = data.strategies.filter(s => s.is_custom).length;
+  const nameOf = intent => (byIntent[intent].is_custom ? drafts[intent].label : byIntent[intent].label) || intent;
+  const edit = (intent, field, value) => setDrafts(current => ({ ...current, [intent]: { ...current[intent], [field]: value } }));
+  const move = (intent, step) => setOrder(current => {
+    const next = [...current];
+    const from = next.indexOf(intent);
+    [next[from], next[from + step]] = [next[from + step], next[from]];
+    return next;
+  });
+  const payload = () => ({
+    order,
+    strategies: data.strategies.map(({ intent, is_custom }) => ({
+      intent,
+      ...(is_custom ? { label: drafts[intent].label, description: drafts[intent].description } : {}),
+      enabled: drafts[intent].enabled,
+      instructions: drafts[intent].instructions,
+      word_limit: Number(drafts[intent].word_limit),
+      trigger_phrases: drafts[intent].trigger_phrases,
+    })),
+  });
+
+  async function run(action, success) {
+    setBusy(true);
+    try { const next = await action(); if (next) load(next); if (success) notify(success); return true; }
+    catch (error) { notify(error.message); return false; }
+    finally { setBusy(false); }
+  }
+  const save = () => run(
+    () => api('/prompts/', { method: 'POST', body: JSON.stringify(payload()) }),
+    'Prompt strategies saved. The next chat message uses them.',
+  );
+  async function addType(event) {
+    event.preventDefault();
+    const added = await run(
+      () => api('/prompts/types/', { method: 'POST', body: JSON.stringify(newType) }),
+      `Added "${newType.label.trim()}" at the top of the check order. Add its trigger phrases and instructions, then save.`,
+    );
+    if (added) setNewType({ label: '', description: '' });
+  }
+  const deleteType = (intent) => {
+    if (!window.confirm(`Delete the "${byIntent[intent].label}" response type? This cannot be undone.`)) return;
+    run(() => api(`/prompts/types/${encodeURIComponent(intent)}/`, { method: 'DELETE' }), 'Response type deleted.');
+  };
+  const reset = (intent) => {
+    const warning = intent
+      ? `Reset ${byIntent[intent].label} to its built-in default? Saved edits will be lost.`
+      : 'Reset the built-in response types and the check order to their defaults? Custom response types are kept.';
+    if (!window.confirm(warning)) return;
+    run(() => api('/prompts/reset/', { method: 'POST', body: JSON.stringify(intent ? { intent } : {}) }), 'Restored the defaults.');
+  };
+  const runPreview = (event) => {
+    event.preventDefault();
+    run(async () => {
+      setPreview(await api('/prompts/preview/', { method: 'POST', body: JSON.stringify({ question, ...payload() }) }));
+    });
+  };
+
+  return <div className="dev-prompts">
+    <section className="dev-panel">
+      <h2>How prompts are chosen</h2>
+      <p className="dev-edit-hint">
+        Each chat question is checked against the trigger phrases of the enabled response types in this order:{' '}
+        <strong>{order.map(nameOf).join(' → ')}</strong>. The first match picks the type; if nothing matches, <strong>General</strong> is used.
+        Its instructions and word limit are added to the locked grounding rules to build the prompt sent to the model. Phrases match whole words,
+        ignore capitals, and <code>*</code> stands for any words (for example <code>what does * mean</code>). Saved changes apply to the next chat message.
+      </p>
+    </section>
+
+    <form className="dev-panel" onSubmit={runPreview}>
+      <h2>Test a question</h2>
+      <div className="dev-prompt-test">
+        <input value={question} onChange={event => setQuestion(event.target.value)} placeholder="e.g. How do I merge onto a highway?" maxLength={1000} />
+        <button className="dev-primary" disabled={busy || !question.trim()}>Preview prompt</button>
+      </div>
+      <p className="dev-edit-hint">Uses the edits on this page, even unsaved ones. Does not call the model.</p>
+      {preview && <div className="dev-prompt-result">
+        <p>
+          Response type: <span className="dev-status indexed">{preview.label}</span>{' '}
+          {preview.matched_phrase ? <>matched trigger phrase <code>{preview.matched_phrase}</code></> : 'no trigger phrase matched, so the fallback is used'}
+        </p>
+        <pre className="dev-preview">{preview.system_prompt}</pre>
+        <p className="dev-edit-hint">The retrieved manual passages and the learner&apos;s question are sent after this system prompt.</p>
+      </div>}
+    </form>
+
+    <section className="dev-panel">
+      <h2>Locked grounding rules</h2>
+      <ol className="dev-rule-list">{data.base_rules.map(rule => <li key={rule}>{rule}</li>)}</ol>
+      <p className="dev-edit-hint">
+        These are included in every prompt, for every response type, and cannot be edited: the citation check rejects any answer without
+        valid [n] citations, so removing them would stop the chatbot from giving grounded answers.
+      </p>
+    </section>
+
+    <form className="dev-panel" onSubmit={addType}>
+      <h2>Add a response type</h2>
+      <div className="dev-form-grid">
+        <Field label="Name"><input value={newType.label} maxLength={data.limits.label} placeholder="e.g. Comparison" onChange={event => setNewType({ ...newType, label: event.target.value })} /></Field>
+        <Field label="Description (optional)"><input value={newType.description} maxLength={data.limits.description} placeholder="e.g. Two rules side by side" onChange={event => setNewType({ ...newType, description: event.target.value })} /></Field>
+      </div>
+      <div className="dev-strategy-foot">
+        <p className="dev-edit-hint">
+          {dirty ? 'Save or discard your changes before adding a type.'
+            : `New types start at the top of the check order with no trigger phrases. ${customCount} of ${data.limits.custom_types} custom types used.`}
+        </p>
+        <button className="dev-primary" disabled={busy || dirty || !newType.label.trim() || customCount >= data.limits.custom_types}>Add type</button>
+      </div>
+    </form>
+
+    {[...order, 'general'].map((intent, index) => {
+      const strategy = byIntent[intent];
+      const draft = drafts[intent];
+      const reorderable = intent !== 'general';
+      return <section className="dev-panel dev-strategy" key={intent}>
+        <div className="dev-strategy-head">
+          <span className="dev-order" title={reorderable ? 'Position in the check order' : 'Used when nothing else matches'}>{reorderable ? index + 1 : '—'}</span>
+          <div>
+            <h2>{nameOf(intent)} <code>{intent}</code></h2>
+            <p className="dev-edit-hint">{(strategy.is_custom ? draft.description : strategy.description) || 'No description.'}</p>
+          </div>
+          <span className={`dev-status ${draft.enabled ? 'indexed' : 'error'}`}>{draft.enabled ? 'On' : 'Off'}</span>
+          <span className="dev-status">{strategy.is_custom ? 'Custom' : strategy.customized ? 'Customized' : 'Default'}</span>
+          {reorderable && <div className="dev-move">
+            <button type="button" className="dev-secondary" aria-label={`Move ${nameOf(intent)} up`} disabled={index === 0} onClick={() => move(intent, -1)}>↑</button>
+            <button type="button" className="dev-secondary" aria-label={`Move ${nameOf(intent)} down`} disabled={index === order.length - 1} onClick={() => move(intent, 1)}>↓</button>
+          </div>}
+        </div>
+        {strategy.is_custom && <div className="dev-form-grid">
+          <Field label="Name"><input value={draft.label} maxLength={data.limits.label} onChange={event => edit(intent, 'label', event.target.value)} /></Field>
+          <Field label="Description"><input value={draft.description} maxLength={data.limits.description} onChange={event => edit(intent, 'description', event.target.value)} /></Field>
+        </div>}
+        {strategy.can_disable && <label className="dev-toggle">
+          <input type="checkbox" checked={draft.enabled} onChange={event => edit(intent, 'enabled', event.target.checked)} />
+          Use this response type (when off, its questions move on to the next matching type)
+        </label>}
+        <div className="dev-form-grid">
+          <Field label="Instructions (one per line)">
+            <textarea rows={6} value={draft.instructions} onChange={event => edit(intent, 'instructions', event.target.value)}
+              placeholder="No extra instructions: only the grounding rules and word limit apply." />
+          </Field>
+          {strategy.can_disable
+            ? <Field label="Trigger phrases (one per line)">
+              <textarea rows={6} value={draft.trigger_phrases} onChange={event => edit(intent, 'trigger_phrases', event.target.value)}
+                placeholder="No phrases yet: this type is never chosen until you add some." />
+            </Field>
+            : <p className="dev-edit-hint">General has no trigger phrases: it answers every question the other response types do not match.</p>}
+        </div>
+        <div className="dev-strategy-foot">
+          <Field label="Word limit">
+            <input type="number" min={data.limits.word_limit[0]} max={data.limits.word_limit[1]} value={draft.word_limit}
+              onChange={event => edit(intent, 'word_limit', event.target.value)} />
+          </Field>
+          {strategy.customized && <button type="button" className="dev-secondary" disabled={busy} onClick={() => reset(intent)}>Reset to default</button>}
+          {strategy.is_custom && <button type="button" className="dev-secondary dev-danger" disabled={busy || dirty}
+            title={dirty ? 'Save or discard your changes first' : undefined} onClick={() => deleteType(intent)}>Delete type</button>}
+        </div>
+      </section>;
+    })}
+
+    <div className="dev-prompt-actions">
+      <button type="button" className="dev-primary" disabled={busy || !dirty} onClick={save}>Save changes</button>
+      <button type="button" className="dev-secondary" disabled={busy || !dirty} onClick={() => load(data)}>Discard changes</button>
+      <button type="button" className="dev-secondary" disabled={busy || !(data.order_customized || data.strategies.some(s => s.customized))} onClick={() => reset(null)}>Reset built-in types and order</button>
+      {dirty && <span className="dev-edit-hint">You have unsaved changes.</span>}
+    </div>
+  </div>;
 }

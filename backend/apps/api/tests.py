@@ -6,6 +6,9 @@ from django.conf import settings
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 
+from apps.chat.services.intents import INTENTS, classify_question
+from apps.chat.services.prompts import BASE_RULES, build_system_prompt
+from apps.chat.services.strategies import DEFAULT_STRATEGIES
 from apps.chat.services.rag import NO_ANSWER_MESSAGE, answer_question
 from apps.chat.services.response_validation import CitationValidator
 from apps.chat.services.visualizations import visualization_for_question
@@ -26,8 +29,10 @@ class FakeLLM:
     def __init__(self, reply):
         self.reply = reply
         self.prompts = []
+        self.system_prompts = []
 
     def generate(self, system_prompt, user_prompt):
+        self.system_prompts.append(system_prompt)
         self.prompts.append(user_prompt)
         return self.reply
 
@@ -171,6 +176,351 @@ class RagPipelineTests(RagTestCase):
         self.assertEqual(llm.prompts, [])
 
 
+class QuestionIntentTests(TestCase):
+    def test_classifies_each_intent(self):
+        cases = {
+            "factual": [
+                "What is the speed limit in a school zone?",
+                "How many feet before a turn should I signal?",
+                "Is it legal to turn right on red?",
+                "Who goes first at a four-way stop?",
+                "Can I pass on the right?",
+            ],
+            "explanation": [
+                "Why do I have to yield at a roundabout?",
+                "Explain right of way at an uncontrolled intersection.",
+                "What happens if I get caught speeding?",
+                "What's the difference between a yield sign and a stop sign?",
+                "What does a flashing yellow light mean?",
+            ],
+            "procedure": [
+                "How do I parallel park?",
+                "What are the steps to merge onto a highway?",
+                "Explain how to do a three-point turn.",
+                "Walk me through changing lanes.",
+            ],
+            "practice": [
+                "Quiz me on road signs.",
+                "Give me a practice scenario about four-way stops.",
+                "Help me remember the rules for school buses.",
+                "Quiz me on how to merge.",
+            ],
+            "general": ["Roundabouts", "Tell me something useful."],
+        }
+        for intent, questions in cases.items():
+            for question in questions:
+                with self.subTest(question=question):
+                    self.assertEqual(classify_question(question), intent)
+
+    def test_every_intent_has_a_strategy(self):
+        self.assertEqual(set(DEFAULT_STRATEGIES), set(INTENTS))
+
+    def test_each_prompt_keeps_grounding_rules_and_adds_its_own_instructions(self):
+        prompts = {intent: build_system_prompt(intent) for intent in INTENTS}
+        for intent, prompt in prompts.items():
+            with self.subTest(intent=intent):
+                for rule in BASE_RULES:
+                    self.assertIn(rule, prompt)
+                for instruction in DEFAULT_STRATEGIES[intent].instructions:
+                    self.assertIn(instruction, prompt)
+                self.assertIn(f"under {DEFAULT_STRATEGIES[intent].word_limit} words", prompt)
+        self.assertEqual(len(set(prompts.values())), len(INTENTS))  # all different
+
+    def test_unknown_intent_falls_back_to_general_prompt(self):
+        self.assertEqual(build_system_prompt("made-up"), build_system_prompt("general"))
+
+
+class DynamicPromptPipelineTests(RagTestCase):
+    def test_pipeline_sends_the_prompt_for_the_question_intent(self):
+        llm = FakeLLM("1. Stop at the line [1].\n2. Yield to the right [1].")
+        result = answer_question("How do I go through a four-way stop?", llm=llm)
+        self.assertEqual(result.intent, "procedure")
+        self.assertEqual(llm.system_prompts[0], build_system_prompt("procedure"))
+
+        llm = FakeLLM("The first vehicle to stop goes first [1].")
+        result = answer_question("Who goes first at a four-way stop?", llm=llm)
+        self.assertEqual(result.intent, "factual")
+        self.assertEqual(llm.system_prompts[0], build_system_prompt("factual"))
+
+    def test_intent_is_reported_even_without_an_answer(self):
+        result = answer_question("Quiz me on four-way stops.", llm=FakeLLM("NO_ANSWER"))
+        self.assertFalse(result.grounded)
+        self.assertEqual(result.intent, "practice")
+
+    def test_saved_developer_edits_change_classification_and_prompt(self):
+        from apps.knowledge.models import PromptStrategySetting
+
+        PromptStrategySetting.objects.create(
+            intent="factual", enabled=True, word_limit=40,
+            instructions="Answer in exactly one sentence.", trigger_phrases="right of way")
+        llm = FakeLLM("Yield to the driver on your right [1].")
+        result = answer_question("Explain the right of way at a four-way stop.", llm=llm)
+        # "explain" is checked before factual, so explanation still wins here ...
+        self.assertEqual(result.intent, "explanation")
+        result = answer_question("Right of way at a four-way stop?", llm=llm)
+        # ... but the new phrase now makes this one factual, with the edited instructions.
+        self.assertEqual(result.intent, "factual")
+        self.assertIn("Answer in exactly one sentence.", llm.system_prompts[-1])
+        self.assertIn("under 40 words", llm.system_prompts[-1])
+
+    def test_disabled_intent_falls_through_to_the_next_match(self):
+        from apps.knowledge.models import PromptStrategySetting
+
+        PromptStrategySetting.objects.create(intent="procedure", enabled=False, word_limit=180)
+        llm = FakeLLM("Stop first [1].")
+        self.assertEqual(answer_question("Explain how to go through a four-way stop.", llm=llm).intent,
+                         "explanation")
+
+
+class TriggerPhraseTests(TestCase):
+    def test_phrases_match_whole_words_ignoring_case_and_spacing(self):
+        from apps.chat.services.intents import phrase_pattern
+
+        self.assertTrue(phrase_pattern("how to").search("HOW   TO merge"))
+        self.assertFalse(phrase_pattern("vs").search("canvas"))
+        self.assertTrue(phrase_pattern("what does * mean").search("What does a solid line mean?"))
+        self.assertFalse(phrase_pattern("what does * mean").search("What does it say?"))
+        self.assertIsNone(phrase_pattern("*"))
+        self.assertIsNone(phrase_pattern("  "))
+
+
+@override_settings(RAG_EMBEDDER="hashing")
+class PromptStrategyPortalTests(TestCase):
+    url = "/api/v1/developer/prompts/"
+
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+
+        self.user_model = get_user_model()
+        self.client.force_login(self.user_model.objects.create_user(username="dev", is_staff=True))
+
+    def post(self, path, data):
+        return self.client.post(path, data=json.dumps(data), content_type="application/json")
+
+    def strategy(self, response, intent):
+        return next(s for s in response.json()["strategies"] if s["intent"] == intent)
+
+    def test_requires_a_staff_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+        self.client.force_login(self.user_model.objects.create_user(username="learner"))
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.post(self.url + "preview/", {"question": "Why?"}).status_code, 403)
+
+    def test_lists_defaults_in_check_order_with_locked_base_rules(self):
+        data = self.client.get(self.url).json()
+        self.assertEqual([s["intent"] for s in data["strategies"]],
+                         ["practice", "procedure", "explanation", "factual", "general"])
+        self.assertEqual(data["base_rules"], list(BASE_RULES))
+        self.assertFalse(any(s["customized"] for s in data["strategies"]))
+        self.assertFalse(self.strategy(self.client.get(self.url), "general")["can_disable"])
+
+    def test_saving_edits_persists_them_and_marks_them_customized(self):
+        from apps.knowledge.models import PromptStrategySetting
+
+        response = self.post(self.url, {"strategies": [{
+            "intent": "practice", "enabled": False, "word_limit": 120,
+            "instructions": "Write exactly two quiz questions.\n\n  ",
+            "trigger_phrases": "Quiz\nquiz\nchallenge me",
+        }]})
+        self.assertEqual(response.status_code, 200)
+        practice = self.strategy(response, "practice")
+        self.assertEqual(practice["instructions"], ["Write exactly two quiz questions."])
+        self.assertEqual(practice["trigger_phrases"], ["quiz", "challenge me"])  # trimmed, deduped
+        self.assertEqual((practice["enabled"], practice["word_limit"], practice["customized"]),
+                         (False, 120, True))
+        self.assertEqual(PromptStrategySetting.objects.count(), 1)
+
+        # Saving the defaults again removes the override.
+        default = DEFAULT_STRATEGIES["practice"]
+        self.post(self.url, {"strategies": [{
+            "intent": "practice", "enabled": True, "word_limit": default.word_limit,
+            "instructions": list(default.instructions), "trigger_phrases": list(default.trigger_phrases),
+        }]})
+        self.assertEqual(PromptStrategySetting.objects.count(), 0)
+
+    def test_invalid_edits_are_rejected_without_saving(self):
+        from apps.knowledge.models import PromptStrategySetting
+
+        bad_edits = [
+            {"intent": "factual", "word_limit": 5},
+            {"intent": "factual", "word_limit": "60"},
+            {"intent": "factual", "trigger_phrases": "*"},
+            {"intent": "factual", "instructions": ["x" * 501]},
+            {"intent": "factual", "enabled": "yes"},
+            {"intent": "made-up"},
+            {"intent": ["factual"]},
+        ]
+        for edit in bad_edits:
+            with self.subTest(edit=edit):
+                self.assertEqual(self.post(self.url, {"strategies": [edit]}).status_code, 400)
+        self.assertEqual(self.post(self.url, {"strategies": "factual"}).status_code, 400)
+        self.assertEqual(PromptStrategySetting.objects.count(), 0)
+
+    def test_general_cannot_be_disabled_or_given_phrases(self):
+        response = self.post(self.url, {"strategies": [
+            {"intent": "general", "enabled": False, "trigger_phrases": "anything"}]})
+        general = self.strategy(response, "general")
+        self.assertEqual((general["enabled"], general["trigger_phrases"]), (True, []))
+
+    def test_reset_restores_defaults(self):
+        from apps.knowledge.models import PromptStrategySetting
+
+        self.post(self.url, {"strategies": [{"intent": "factual", "word_limit": 30},
+                                            {"intent": "practice", "word_limit": 30}]})
+        self.post(self.url + "reset/", {"intent": "factual"})
+        self.assertEqual(list(PromptStrategySetting.objects.values_list("intent", flat=True)),
+                         ["practice"])
+        response = self.post(self.url + "reset/", {})
+        self.assertEqual(PromptStrategySetting.objects.count(), 0)
+        self.assertEqual(self.strategy(response, "practice")["word_limit"],
+                         DEFAULT_STRATEGIES["practice"].word_limit)
+
+    def test_preview_shows_intent_phrase_and_exact_prompt_without_saving(self):
+        from apps.knowledge.models import PromptStrategySetting
+
+        response = self.post(self.url + "preview/", {"question": "How do I merge?"})
+        self.assertEqual(response.json(), {
+            "intent": "procedure", "label": "Step-by-step", "matched_phrase": "how do i",
+            "system_prompt": build_system_prompt("procedure"),
+        })
+        # An unsaved draft is used for the preview only.
+        response = self.post(self.url + "preview/", {
+            "question": "How do I merge?",
+            "strategies": [{"intent": "procedure", "enabled": False}],
+        })
+        self.assertEqual(response.json()["intent"], "general")
+        self.assertIsNone(response.json()["matched_phrase"])
+        self.assertEqual(PromptStrategySetting.objects.count(), 0)
+        self.assertEqual(self.post(self.url + "preview/", {"question": " "}).status_code, 400)
+
+
+@override_settings(RAG_EMBEDDER="hashing")
+class CustomResponseTypeTests(RagTestCase):
+    url = "/api/v1/developer/prompts/"
+
+    def setUp(self):
+        super().setUp()
+        from django.contrib.auth import get_user_model
+
+        self.client.force_login(get_user_model().objects.create_user(username="dev", is_staff=True))
+
+    def post(self, path, data):
+        return self.client.post(self.url + path, data=json.dumps(data), content_type="application/json")
+
+    def order(self, response):
+        return [s["intent"] for s in response.json()["strategies"]]
+
+    def add_comparison(self):
+        response = self.post("types/", {"label": "Comparison", "description": "Two rules side by side."})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["created"], "comparison")
+        return response
+
+    def test_new_type_is_created_first_in_order_with_no_phrases(self):
+        response = self.add_comparison()
+        self.assertEqual(self.order(response),
+                         ["comparison", "practice", "procedure", "explanation", "factual", "general"])
+        comparison = response.json()["strategies"][0]
+        self.assertEqual((comparison["is_custom"], comparison["enabled"], comparison["trigger_phrases"]),
+                         (True, True, []))
+
+    def test_custom_type_changes_the_live_prompt_and_chat_label(self):
+        self.add_comparison()
+        self.post("", {"strategies": [{
+            "intent": "comparison", "trigger_phrases": "difference between\ncompare",
+            "instructions": "Answer with a two-column comparison.", "word_limit": 90,
+        }]})
+        # "difference between" is also an Explanation phrase, but Comparison is checked first.
+        llm = FakeLLM("A yield sign means slow down; a stop sign means stop [1].")
+        result = answer_question("What's the difference between a yield and a stop?", llm=llm)
+        self.assertEqual((result.intent, result.intent_label), ("comparison", "Comparison"))
+        self.assertIn("Answer with a two-column comparison.", llm.system_prompts[0])
+        self.assertIn("under 90 words", llm.system_prompts[0])
+        for rule in BASE_RULES:  # grounding rules still apply to custom types
+            self.assertIn(rule, llm.system_prompts[0])
+
+    def test_reordering_changes_which_type_wins(self):
+        self.add_comparison()
+        self.post("", {"strategies": [{"intent": "comparison", "trigger_phrases": "difference between"}]})
+        order = ["practice", "procedure", "explanation", "factual", "comparison"]
+        response = self.post("", {"order": order})
+        self.assertEqual(self.order(response), [*order, "general"])
+        self.assertTrue(response.json()["order_customized"])
+        result = answer_question("What's the difference between a yield and a stop?", llm=FakeLLM("Yield [1]."))
+        self.assertEqual(result.intent, "explanation")  # Explanation is now checked first
+
+        # An unsaved order is used by the preview only.
+        preview = self.post("preview/", {"question": "What's the difference between them?",
+                                         "order": ["comparison", *order[:-1]]})
+        self.assertEqual(preview.json()["label"], "Comparison")
+
+    def test_invalid_orders_and_names_are_rejected(self):
+        self.add_comparison()
+        for order in (["practice"], ["practice", "procedure", "explanation", "factual", "comparison", "general"],
+                      ["practice", "practice", "explanation", "factual", "comparison"], "practice"):
+            with self.subTest(order=order):
+                self.assertEqual(self.post("", {"order": order}).status_code, 400)
+        self.assertEqual(self.post("types/", {"label": "comparison"}).status_code, 400)  # duplicate
+        self.assertEqual(self.post("types/", {"label": "Quick Fact"}).status_code, 400)  # built-in name
+        self.assertEqual(self.post("types/", {"label": "  !! "}).status_code, 400)
+        self.assertEqual(self.post("types/", {"label": "x" * 61}).status_code, 400)
+        self.assertEqual(self.post("", {"strategies": [{"intent": "comparison", "label": "Practice"}]}).status_code, 400)
+        self.assertEqual(self.post("", {"strategies": [{"intent": "factual", "label": "Renamed"}]}).json()
+                         ["strategies"][4]["label"], "Quick fact")  # built-in names are fixed
+
+    def test_custom_types_are_limited(self):
+        from apps.chat.services.strategies import MAX_CUSTOM_TYPES
+
+        for number in range(MAX_CUSTOM_TYPES):
+            self.assertEqual(self.post("types/", {"label": f"Type {number}"}).status_code, 201)
+        self.assertEqual(self.post("types/", {"label": "One too many"}).status_code, 400)
+
+    def test_ids_are_unique_and_derived_from_the_name(self):
+        self.assertEqual(self.post("types/", {"label": "Road Sign Meanings!"}).json()["created"],
+                         "road_sign_meanings")
+        self.post("types/", {"label": "General"})  # rejected: built-in name
+        # A different name that gives the same id gets a numbered suffix.
+        self.assertEqual(self.post("types/", {"label": "Road-sign meanings"}).json()["created"],
+                         "road_sign_meanings_2")
+
+    def test_delete_removes_custom_types_only(self):
+        from apps.knowledge.models import PromptStrategySetting, SystemConfiguration
+
+        self.add_comparison()
+        self.post("", {"order": ["practice", "comparison", "procedure", "explanation", "factual"]})
+        self.assertEqual(self.client.delete(self.url + "types/factual/").status_code, 400)
+        self.assertEqual(self.client.delete(self.url + "types/missing/").status_code, 404)
+        response = self.client.delete(self.url + "types/comparison/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("comparison", self.order(response))
+        self.assertFalse(PromptStrategySetting.objects.exists())
+        self.assertNotIn("comparison", SystemConfiguration.objects.get().prompt_intent_order)
+
+    def test_reset_all_keeps_custom_types_and_restores_order(self):
+        self.add_comparison()
+        self.post("", {"strategies": [{"intent": "factual", "word_limit": 30}],
+                       "order": ["practice", "procedure", "explanation", "factual", "comparison"]})
+        self.assertEqual(self.post("reset/", {"intent": "comparison"}).status_code, 400)
+        response = self.post("reset/", {})
+        self.assertEqual(self.order(response),
+                         ["comparison", "practice", "procedure", "explanation", "factual", "general"])
+        self.assertFalse(response.json()["order_customized"])
+        self.assertFalse(any(s["customized"] for s in response.json()["strategies"]))
+
+    def test_saving_the_default_order_stores_nothing(self):
+        from apps.knowledge.models import SystemConfiguration
+
+        self.add_comparison()
+        self.post("", {"order": ["comparison", "practice", "procedure", "explanation", "factual"]})
+        self.assertEqual(SystemConfiguration.objects.get().prompt_intent_order, [])
+
+    def test_new_type_requires_staff(self):
+        self.client.logout()
+        self.assertEqual(self.post("types/", {"label": "Comparison"}).status_code, 401)
+        self.assertEqual(self.client.delete(self.url + "types/comparison/").status_code, 401)
+
+
 @override_settings(CHAT_RATE_LIMIT=0)
 class ApiEndpointTests(RagTestCase):
     def post(self, data):
@@ -195,6 +545,8 @@ class ApiEndpointTests(RagTestCase):
             # The test document's source_path is not a real file and has no official link.
             "sources": [{"number": 1, "title": "Georgia Driver's Manual", "page": 34,
                          "url": None, "official_url": None}],
+            "intent": "factual",
+            "intent_label": "Quick fact",
             "visualization": {"scene": "intersection", "scenario_id": "four_way_stop"},
         })
 
