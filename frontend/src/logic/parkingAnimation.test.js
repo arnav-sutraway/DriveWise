@@ -7,6 +7,14 @@ import {
   getParkingStepStart,
   sampleParkingPath,
 } from './parkingAnimation.js';
+import { VEHICLE_DYNAMICS } from './vehicleDynamics.js';
+import {
+  INITIAL_PARKING_POSE,
+  PARALLEL_PARKING_LIMITS,
+  evaluateParallelParkingAttempt,
+  getCurbDistances,
+  stepParallelParkingVehicle,
+} from './parallelParkingPractice.js';
 
 function angleDifference(first, second) {
   return ((first - second + Math.PI / 2) % Math.PI + Math.PI) % Math.PI - Math.PI / 2;
@@ -21,8 +29,8 @@ function rectangleAxes(yaw) {
 
 function projectedRadius(axis, yaw) {
   const [widthAxis, lengthAxis] = rectangleAxes(yaw);
-  return (1.18 / 2) * Math.abs(axis[0] * widthAxis[0] + axis[1] * widthAxis[1])
-    + (2.3 / 2) * Math.abs(axis[0] * lengthAxis[0] + axis[1] * lengthAxis[1]);
+  return (1.82 / 2) * Math.abs(axis[0] * widthAxis[0] + axis[1] * widthAxis[1])
+    + (4.25 / 2) * Math.abs(axis[0] * lengthAxis[0] + axis[1] * lengthAxis[1]);
 }
 
 function vehiclesOverlap(first, second) {
@@ -111,13 +119,124 @@ describe('parking lesson paths', () => {
   it('supports direct step selection and a stable reverse-parking starting pose', () => {
     expect(getParkingStepIndex('parallel', 0)).toBe(0);
     expect(getParkingStepIndex('parallel', getParkingStepStart('parallel', 1))).toBe(1);
-    expect(getParkingStepIndex('parallel', getParkingDuration('parallel'))).toBe(3);
-    expect(getParkingStepStart('parallel', 1)).toBe(3800);
+    expect(getParkingStepIndex('parallel', getParkingDuration('parallel'))).toBe(6);
+    expect(getParkingStepStart('parallel', 1)).toBe(1200);
 
     const reverse = getParkingScenario('reverse');
     const start = getParkingFrame('reverse', 0);
     expect(start.position).toEqual(reverse.layout.startPosition);
     expect(start.yaw).toBe(reverse.layout.startYaw);
     expect(start.direction).toBe('stopped');
+  });
+
+  it.each(['parallel', 'perpendicular', 'reverse', 'angle'])(
+    'reports bounded steering and rolling wheel motion for %s',
+    (scenarioId) => {
+      const scenario = getParkingScenario(scenarioId);
+      const movingStep = scenario.steps.find((step) => step.motion);
+      const movingStepIndex = scenario.steps.indexOf(movingStep);
+      const elapsed = getParkingStepStart(scenarioId, movingStepIndex)
+        + movingStep.durationMs / 2;
+      const frame = getParkingFrame(scenarioId, elapsed);
+
+      expect(Number.isFinite(frame.steeringAngle)).toBe(true);
+      expect(Math.abs(frame.steeringAngle)).toBeLessThanOrEqual(VEHICLE_DYNAMICS.maximumSteeringAngle);
+      expect(Number.isFinite(frame.wheelRotation)).toBe(true);
+      expect(Math.abs(frame.wheelRotation)).toBeGreaterThan(0);
+    },
+  );
+
+  it('reverses wheel rotation when the vehicle backs up', () => {
+    const reverse = getParkingScenario('reverse');
+    const reverseMotionIndex = reverse.steps.findIndex((step) => step.motion);
+    const reverseElapsed = getParkingStepStart('reverse', reverseMotionIndex)
+      + reverse.steps[reverseMotionIndex].durationMs / 2;
+    const forward = getParkingScenario('parallel');
+    const forwardMotionIndex = forward.steps.findIndex((step) => step.motion);
+    const forwardElapsed = getParkingStepStart('parallel', forwardMotionIndex)
+      + forward.steps[forwardMotionIndex].durationMs / 2;
+
+    expect(getParkingFrame('reverse', reverseElapsed).wheelRotation).toBeLessThan(0);
+    expect(getParkingFrame('parallel', forwardElapsed).wheelRotation).toBeGreaterThan(0);
+  });
+
+  it('teaches seven sourced parallel-parking steps and keeps the legal, test, and practice limits distinct', () => {
+    const parallel = getParkingScenario('parallel');
+    expect(parallel.steps).toHaveLength(7);
+    expect(parallel.steps.map(({ title }) => title)).toEqual([
+      'Find a safe, legal space',
+      'Signal and position',
+      'Prepare to reverse',
+      'Back in with the first turn',
+      'Countersteer',
+      'Straighten and center',
+      'Secure the vehicle',
+    ]);
+    expect(parallel.recognition).toContain('18 inches');
+    expect(parallel.sourceNote).toContain('within 12 inches');
+    expect(PARALLEL_PARKING_LIMITS.roadTestDistance).toBe(0.4572);
+    expect(PARALLEL_PARKING_LIMITS.legalWheelDistance).toBe(0.3048);
+    expect(PARALLEL_PARKING_LIMITS.practiceMinDistance).toBe(0.1524);
+  });
+
+  it('measures wheel-to-curb clearance from the vehicle on the curb side', () => {
+    const curb = getCurbDistances(
+      { x: 0, z: -3.62, yaw: -Math.PI / 2 },
+      -2.65,
+    );
+    expect(curb.wheelDistance).toBeCloseTo(0.23, 2);
+    expect(curb.bodyDistance).toBeGreaterThan(0);
+  });
+
+  it('allows low-speed reverse steering and stops/counts a vehicle collision', () => {
+    const reversing = stepParallelParkingVehicle(
+      INITIAL_PARKING_POSE,
+      { throttle: true, brake: false, steering: 1 },
+      0.05,
+      [],
+      -2.65,
+    );
+    expect(reversing.gear).toBe('D');
+
+    const reversePose = { ...INITIAL_PARKING_POSE, gear: 'R' };
+    const reversingRight = stepParallelParkingVehicle(
+      reversePose,
+      { throttle: true, brake: false, steering: 1 },
+      0.05,
+      [],
+      -2.65,
+    );
+    expect(reversingRight.speed).toBeLessThan(0);
+    expect(reversingRight.yaw).toBeLessThan(reversePose.yaw);
+
+    const collision = stepParallelParkingVehicle(
+      INITIAL_PARKING_POSE,
+      { throttle: true, brake: false, steering: 0 },
+      0.05,
+      [{ position: [INITIAL_PARKING_POSE.x, INITIAL_PARKING_POSE.z], rotation: INITIAL_PARKING_POSE.yaw }],
+      -2.65,
+    );
+    expect(collision.speed).toBe(0);
+    expect(collision.collisionCount).toBe(1);
+  });
+
+  it('reports the road-test threshold separately from the tighter Georgia curb-parking rule', () => {
+    const pose = {
+      ...INITIAL_PARKING_POSE,
+      x: 0,
+      z: -3.77,
+      yaw: -Math.PI / 2,
+      gear: 'P',
+      parkingBrake: true,
+    };
+    const result = evaluateParallelParkingAttempt(
+      pose,
+      { signal: true, mirrors: true, blindSpot: true },
+      getParkingScenario('parallel').layout.parkedCars,
+      -2.65,
+    );
+    expect(result.withinTestDistance).toBe(true);
+    expect(result.withinLegalDistance).toBe(false);
+    expect(result.passed).toBe(false);
   });
 });

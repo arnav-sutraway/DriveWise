@@ -4268,6 +4268,12 @@ main {
 }
 
 /* Landing surfaces share the graphite and bronze application palette. */
+.route-transition {
+  width: 100vw;
+  min-height: 100vh;
+  background: #15191d;
+}
+
 .landing-shell {
   color: #eceeeb;
   background: #15191d;
@@ -4901,7 +4907,89 @@ main {
   color: #d0a39b;
 }
 
+.unified-app .intersection-controls {
+  align-items: center;
+  gap: 16px;
+  min-height: 88px;
+}
+
+.intersection-phase-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.intersection-phase-copy .status-line {
+  color: #d4d7d4;
+  font-size: 11px;
+}
+
+.intersection-phase-copy p {
+  max-width: 560px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.intersection-playback-controls {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.intersection-playback-controls .action-button,
+.intersection-secondary-button {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid #414a4f;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.intersection-playback-controls .action-button {
+  border-color: #9c8058;
+  background: #b08a58;
+  color: #191d1f;
+}
+
+.intersection-playback-controls .action-button:hover {
+  border-color: #cfad7b;
+  background: #c19a66;
+}
+
+.intersection-secondary-button {
+  background: #252c31;
+  color: #c8cece;
+}
+
+.intersection-secondary-button:hover {
+  border-color: #866c4b;
+  background: #302f2b;
+  color: #e4d3b8;
+}
+
+.intersection-playback-controls button:focus-visible {
+  outline: 2px solid #c49a63;
+  outline-offset: 2px;
+}
+
 @media (max-width: 700px) {
+  .unified-app .intersection-controls {
+    align-items: stretch;
+  }
+
+  .intersection-playback-controls {
+    width: 100%;
+  }
+
+  .intersection-playback-controls button {
+    flex: 1 1 0;
+  }
+
   .dev-eval-result summary {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -4913,5 +5001,478 @@ main {
 
   .dev-eval-result-body .dev-two {
     grid-template-columns: 1fr;
+  }
+}
+
+.parallel-lesson-panel .parking-heading {
+  margin-bottom: 10px;
+}
+
+.parallel-mode-switch {
+  position: absolute;
+  z-index: 11;
+  top: 112px;
+  left: 18px;
+  display: flex;
+  width: fit-content;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid #343d42;
+  border-radius: 7px;
+  background: #171c20;
+}
+
+.parallel-mode-switch button {
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: #9da7a8;
+  font-size: 11px;
+  font-weight: 650;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.parallel-mode-switch button:hover {
+  color: #e5e8e5;
+}
+
+.parallel-mode-switch .parallel-mode-active {
+  border-color: #67563e;
+  background: #2b2b26;
+  color: #e0c49b;
+}
+
+.parallel-scene-canvas,
+.parallel-practice-scene {
+  position: relative;
+}
+
+.parallel-scene-canvas > div:first-child,
+.parallel-practice-scene > div:first-child {
+  width: 100%;
+  height: 100%;
+}
+
+.parallel-scene-canvas canvas,
+.parallel-practice-scene canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.parallel-scene-canvas .parking-scene-label {
+  top: 68px;
+  left: 18px;
+}
+
+.parallel-current-instruction {
+  margin: 7px 0 10px;
+  color: #aab3b3;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.parallel-guided-playback .parking-controls {
+  flex-wrap: wrap;
+}
+
+.parallel-guided-playback .parking-controls .parking-step-controls {
+  margin-left: auto;
+}
+
+.parallel-lesson-aside {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  min-width: 0;
+}
+
+.parallel-instruction-heading h3,
+.practice-checks h3 {
+  margin: 4px 0 0;
+  color: #e1e5e2;
+  font-size: 14px;
+}
+
+.parallel-lesson-aside .parking-step-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.parallel-lesson-aside .parking-step {
+  grid-template-columns: 25px minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+.parallel-lesson-aside .parking-step-number {
+  width: 23px;
+  height: 23px;
+}
+
+.parallel-lesson-aside .parking-step-copy strong {
+  color: #d3d9d6;
+  font-size: 10px;
+}
+
+.parallel-lesson-aside .parking-step-copy span {
+  margin-top: 3px;
+  color: #929da0;
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+.parallel-lesson-aside .parking-guidance {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid #343e43;
+  border-radius: 6px;
+  background: #1c2226;
+}
+
+.parallel-lesson-aside .parking-guidance h4 {
+  margin: 0 0 6px;
+  color: #d0d5d2;
+  font-size: 10px;
+}
+
+.parallel-lesson-aside .parking-guidance p,
+.parallel-lesson-aside .parking-guidance ul {
+  margin: 5px 0 0;
+  color: #a0aaab;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.parallel-lesson-aside .parking-guidance ul {
+  padding-left: 16px;
+}
+
+.parallel-law-note strong {
+  color: #d5c09f;
+}
+
+.parallel-source-links {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border-top: 1px solid #343d42;
+  color: #909b9e;
+  font-size: 9px;
+}
+
+.parallel-source-links strong {
+  margin-bottom: 2px;
+  color: #d2d7d4;
+}
+
+.parallel-source-links a {
+  width: fit-content;
+  color: #c8a572;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.practice-scene-badges {
+  position: absolute;
+  top: 68px;
+  left: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px;
+  border: 1px solid rgba(75, 86, 91, 0.9);
+  border-radius: 6px;
+  background: rgba(24, 29, 33, 0.93);
+  color: #a6b0b1;
+  font-size: 9px;
+  pointer-events: none;
+}
+
+.practice-scene-badges span:first-child {
+  color: #c9ad82;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.practice-scene-badges strong {
+  color: #e3e7e4;
+  font-size: 12px;
+}
+
+.practice-feedback {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(67, 78, 82, 0.94);
+  border-radius: 6px;
+  background: rgba(24, 29, 33, 0.94);
+  color: #c8cfcc;
+  font-size: 11px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.practice-feedback-danger {
+  border-color: #805047;
+  color: #e3b2a7;
+}
+
+.parallel-practice-tools {
+  position: absolute;
+  z-index: 7;
+  top: 68px;
+  right: 18px;
+  width: 300px;
+  max-height: calc(100% - 170px);
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.practice-checks,
+.practice-driving-controls,
+.practice-score-panel {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #353f44;
+  border-radius: 8px;
+  background: #1a2024;
+}
+
+.practice-checks h3 {
+  margin-bottom: 2px;
+  font-size: 12px;
+}
+
+.practice-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 5px 7px;
+  border: 1px solid #343e43;
+  border-radius: 5px;
+  background: #20262a;
+  color: #aeb8b7;
+  font-size: 10px;
+  text-align: left;
+}
+
+.practice-check > span {
+  display: grid;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  border: 1px solid #596469;
+  border-radius: 3px;
+  color: #1a2024;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.practice-check-done {
+  border-color: #536e5c;
+  background: #222c26;
+  color: #c7d5ca;
+}
+
+.practice-check-done > span {
+  border-color: #83a28a;
+  background: #83a28a;
+}
+
+.practice-gear-controls,
+.practice-steering-controls,
+.practice-pedal-controls,
+.practice-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.practice-gear-controls button {
+  flex: 1 1 74px;
+  min-height: 32px;
+  border: 1px solid #3b464b;
+  border-radius: 5px;
+  background: #232a2e;
+  color: #aeb8b7;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.practice-gear-controls .practice-gear-active {
+  border-color: #88734e;
+  background: #302d26;
+  color: #e0c49a;
+}
+
+.practice-control {
+  flex: 1 1 100px;
+  min-height: 36px;
+  padding: 7px 9px;
+  border: 1px solid #3b464b;
+  border-radius: 5px;
+  background: #242b2f;
+  color: #c1c9c6;
+  font-size: 10px;
+  font-weight: 650;
+  touch-action: none;
+  user-select: none;
+}
+
+.practice-control-active {
+  border-color: #96794e;
+  background: #363126;
+  color: #ead2aa;
+}
+
+.practice-accelerator {
+  border-color: #4a6556;
+  background: #253129;
+  color: #c3d2c7;
+}
+
+.practice-brake {
+  border-color: #664843;
+  background: #302422;
+  color: #d5b3ab;
+}
+
+.practice-handbrake {
+  width: 100%;
+}
+
+.practice-key-hint {
+  margin: 2px 0 0;
+  color: #838f92;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.practice-metrics {
+  display: grid;
+  gap: 7px;
+}
+
+.practice-metrics span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: #939fa1;
+  font-size: 9px;
+}
+
+.practice-metrics strong {
+  color: #d1d8d4;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-action-row {
+  margin-top: 3px;
+}
+
+.practice-action-row > button {
+  flex: 1 1 72px;
+}
+
+.practice-result {
+  padding: 10px;
+  border: 1px solid #665047;
+  border-radius: 6px;
+  background: #292320;
+  color: #d5b2a8;
+}
+
+.practice-result-pass {
+  border-color: #4d6855;
+  background: #202a24;
+  color: #bed0c2;
+}
+
+.practice-result > strong {
+  font-size: 11px;
+}
+
+.practice-result p,
+.practice-result ul {
+  margin: 6px 0 0;
+  color: #aeb8b3;
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.practice-result ul {
+  display: grid;
+  gap: 3px;
+  padding-left: 15px;
+}
+
+.parallel-lesson-panel :is(button, a):focus-visible {
+  outline: 2px solid #c49a63;
+  outline-offset: 2px;
+}
+
+@media (max-width: 1050px) {
+  .parallel-lesson-aside {
+    max-height: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .parallel-lesson-panel .parking-heading {
+    align-items: flex-start;
+  }
+
+  .parallel-lesson-panel .parking-heading-actions {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .parallel-lesson-panel .parking-selector-button {
+    font-size: 9px;
+  }
+
+  .parallel-lesson-panel .parking-technique {
+    flex: 0 0 auto;
+  }
+
+  .parallel-mode-switch {
+    top: 112px;
+    left: 18px;
+  }
+
+  .parallel-practice-tools {
+    grid-template-columns: 1fr;
+  }
+
+  .practice-score-panel {
+    grid-column: auto;
+  }
+
+  .parallel-guided-playback .parking-step-controls {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .parallel-guided-playback .parking-step-controls button {
+    flex: 1;
   }
 }

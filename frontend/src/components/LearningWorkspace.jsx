@@ -15,6 +15,7 @@ export default function LearningWorkspace() {
   const [parkingOpened, setParkingOpened] = useState(false);
   const [parkingAutoPlayRequest, setParkingAutoPlayRequest] = useState(false);
   const [intersectionAutoPlayKey, setIntersectionAutoPlayKey] = useState(0);
+  const [routeTransitioning, setRouteTransitioning] = useState(false);
 
   const revealParking = () => {
     window.requestAnimationFrame(() => {
@@ -22,10 +23,30 @@ export default function LearningWorkspace() {
     });
   };
 
+  const changeExperience = (nextExperience) => {
+    setRouteTransitioning(true);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        setExperience(nextExperience);
+        setRouteTransitioning(false);
+      });
+    });
+  };
+
+  const returnToLanding = () => {
+    setRouteTransitioning(true);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        setLanding(true);
+        setRouteTransitioning(false);
+      });
+    });
+  };
+
   const handleVisualization = (visualization) => {
     if (visualization.scene === 'intersection') {
       setScenarioId(visualization.scenario_id);
-      setExperience('lesson');
+      changeExperience('lesson');
       setIntersectionAutoPlayKey((current) => current + 1);
       return;
     }
@@ -33,16 +54,22 @@ export default function LearningWorkspace() {
     setParkingScenarioId(visualization.scenario_id);
     setParkingOpened(true);
     setParkingAutoPlayRequest(true);
-    setExperience('parking');
+    changeExperience('parking');
     revealParking();
   };
 
   const openParkingSimulator = () => {
-    setLanding(false);
     setParkingOpened(false);
     setParkingAutoPlayRequest(false);
-    setExperience('parking');
-    revealParking();
+    setRouteTransitioning(true);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        setLanding(false);
+        setExperience('parking');
+        setRouteTransitioning(false);
+        revealParking();
+      });
+    });
   };
 
   const selectParkingScenario = (nextScenarioId) => {
@@ -52,14 +79,20 @@ export default function LearningWorkspace() {
   };
 
   const startLearning = (section = 'conversation') => {
-    setLanding(false);
-    setExperience('lesson');
+    setRouteTransitioning(true);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
+        setLanding(false);
+        setExperience('lesson');
+        setRouteTransitioning(false);
         document.getElementById(section)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
   };
+
+  if (routeTransitioning) {
+    return <div className="route-transition" aria-hidden="true" />;
+  }
 
   if (landing) {
     return (
@@ -183,22 +216,22 @@ export default function LearningWorkspace() {
   return (
     <div className="app-shell unified-app">
       <header className="topbar unified-topbar">
-        <a className="brand" href="/" aria-label="DriveWise AI home">
+        <a className="brand" href="#top" aria-label="DriveWise AI home" onClick={(event) => { event.preventDefault(); returnToLanding(); }}>
           <span className="brand-mark" aria-hidden="true">DW</span><span>DriveWise <small>AI</small></span>
         </a>
         <nav className="unified-nav" aria-label="Application navigation">
-          <button type="button" onClick={() => setLanding(true)}>Home</button>
+          <button type="button" onClick={returnToLanding}>Home</button>
           <button
             type="button"
             className={experience === 'lesson' ? 'active' : ''}
-            onClick={() => setExperience('lesson')}
+            onClick={() => changeExperience('lesson')}
           >
             AI Instructor
           </button>
           <button
             type="button"
             onClick={() => {
-              setExperience('lesson');
+              changeExperience('lesson');
               window.requestAnimationFrame(() => document.getElementById('scene')?.scrollIntoView({ behavior: 'smooth' }));
             }}
           >
@@ -236,7 +269,7 @@ export default function LearningWorkspace() {
               <h1>{parkingOpened ? 'Parking, made easier to see.' : 'Choose a parking exercise.'}</h1>
               <p>Explore a maneuver, follow the path, and pause on any step to learn at your own pace.</p>
             </div>
-            <button type="button" className="parking-back-button" onClick={() => setExperience('lesson')}>
+            <button type="button" className="parking-back-button" onClick={() => changeExperience('lesson')}>
               ← Back to Learning Studio
             </button>
           </section>

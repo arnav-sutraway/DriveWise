@@ -1,7 +1,7 @@
 {
   "planHash": "6a66aa0a6855f7d9fa3627f35807b967166e4a27a3dec0d85609af5ce322dcc6",
   "phase": "standalone",
-  "recordedAtUtc": "2026-11-29T01:04:59.3890491Z",
+  "recordedAtUtc": "2026-12-01T00:39:38.3415901Z",
   "retryCount": 0,
   "resetBaseline": false,
   "complete": true,
@@ -19,8 +19,8 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": 0,
-        "outputSample": "\r\n\u003E drivewise-ai@1.0.0 build\r\n\u003E vite build\r\n\r\n\u001B[36mvite v7.3.7 \u001B[32mbuilding client environment for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u001B[32m\u2713\u001B[39m 605 modules transformed.\r\nrendering chunks...\r\ncomputing gzip size...\r\n\u001B[2mdist/\u001B[22m\u001B[32mindex.html                      \u001B[39m\u001B[1m\u001B[2m  1.00 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:   0.44 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[35massets/index-BW32EI9f.css       \u001B[39m\u001B[1m\u001B[2m 87.42 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  19.01 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/vendor-CEXA_seq.js       \u001B[39m\u001B[1m\u001B[2m 41.39 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  12.79 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/index-Cedkq9qT.js        \u001B[39m\u001B[1m\u001B[2m 77.44 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  20.29 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/react-three-DwUZ_oQI.js  \u001B[39m\u001B[1m\u001B[2m171.14 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  54.41 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/react-CtHdWGji.js        \u001B[39m\u001B[1m\u001B[2m221.90 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  69.05 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/three-BpLWydDy.js        \u001B[39m\u001B[1m\u001B[2m703.18 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip: 181.10 kB\u001B[22m\r\n\u001B[32m\u2713 built in 6.81s\u001B[39m\r\n",
-        "durationMs": 8278
+        "outputSample": "\r\n\u003E drivewise-ai@1.0.0 build\r\n\u003E vite build\r\n\r\n\u001B[36mvite v7.3.7 \u001B[32mbuilding client environment for production...\u001B[36m\u001B[39m\r\ntransforming...\r\n\u001B[32m\u2713\u001B[39m 613 modules transformed.\r\nrendering chunks...\r\ncomputing gzip size...\r\n\u001B[2mdist/\u001B[22m\u001B[32mindex.html                      \u001B[39m\u001B[1m\u001B[2m  1.00 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:   0.44 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[35massets/index-DPERF7Ov.css       \u001B[39m\u001B[1m\u001B[2m 98.27 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  21.11 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/index-WRZcg4Hg.js        \u001B[39m\u001B[1m\u001B[2m115.17 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  31.38 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/vendor-ej_rGf9r.js       \u001B[39m\u001B[1m\u001B[2m162.37 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  51.39 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/react-three-Cgx2dDqf.js  \u001B[39m\u001B[1m\u001B[2m188.32 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  60.56 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/react-CDWOfRVg.js        \u001B[39m\u001B[1m\u001B[2m221.91 kB\u001B[22m\u001B[1m\u001B[22m\u001B[2m \u2502 gzip:  69.04 kB\u001B[22m\r\n\u001B[2mdist/\u001B[22m\u001B[36massets/three-DkDhEseq.js        \u001B[39m\u001B[1m\u001B[33m762.11 kB\u001B[39m\u001B[22m\u001B[2m \u2502 gzip: 205.30 kB\u001B[22m\r\n\u001B[33m\r\n(!) Some chunks are larger than 750 kB after minification. Consider:\r\n- Using dynamic import() to code-split the application\r\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\r\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.\u001B[39m\r\n\u001B[32m\u2713 built in 12.43s\u001B[39m\r\n",
+        "durationMs": 16113
       },
       {
         "name": "tests-pass",
@@ -31,13 +31,13 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": 0,
-        "outputSample": "\r\n\u003E drivewise-ai@1.0.0 test\r\n\u003E vitest run\r\n\r\n\r\n RUN  v5.1.0 C:/Users/asutr/OneDrive - Georgia Institute of Technology/Junior Year/CS 2340/Project3/DriveWise/frontend\r\n\r\n\r\n Test Files  5 passed (5)\r\n      Tests  28 passed (28)\r\n   Start at  20:04:51\r\n   Duration  3.75s (environment 97%, import 1%, transform 1%, tests 1%)\r\n\r\n",
-        "durationMs": 6787,
+        "outputSample": "\r\n\u003E drivewise-ai@1.0.0 test\r\n\u003E vitest run\r\n\r\n\r\n RUN  v5.1.0 C:/Users/asutr/OneDrive - Georgia Institute of Technology/Junior Year/CS 2340/Project3/DriveWise/frontend\r\n\r\n\r\n Test Files  6 passed (6)\r\n      Tests  43 passed (43)\r\n   Start at  19:39:30\r\n   Duration  4.57s (environment 97%, import 1%, transform 1%, tests 1%)\r\n\r\n",
+        "durationMs": 7708,
         "testResults": {
           "testFramework": "vitest",
           "runnerDetectedFrom": "package_json",
-          "testsTotal": 28,
-          "testsPassed": 28,
+          "testsTotal": 43,
+          "testsPassed": 43,
           "testsFailed": 0,
           "testsSkipped": 0,
           "parseFailed": false
@@ -52,8 +52,8 @@
         "skipped": false,
         "skippedReason": null,
         "exitCode": null,
-        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\r\n\u003Chtml lang=\u0022en\u0022\u003E\r\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\r\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\r\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\r\n    \u003Cmeta name=\u0022theme-color\u0022 content=\u0022#173b5e\u0022 /\u003E\r\n    \u003Cmeta name=\u0022description\u0022 content=\u0022Practice driving rules with the DriveWise interactive learning studio.\u0022 /\u003E\r\n    \u003Ctitle\u003EDriveWise AI \u2014 Learning Studio\u003C/title\u003E\r\n  \u003C/head\u003E\r\n  \u003Cbody\u003E\r\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\r\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.jsx\u0022\u003E\u003C/script\u003E\r\n  \u003C/body\u003E\r\n\u003C/html\u003E\r\n\n--- server output ---\n\r\n\u003E drivewise-ai@1.0.0 dev\r\n\u003E vite --host 0.0.0.0 --port=5191 --strictPort\r\n\r\n\r\n  \u001B[32m\u001B[1mVITE\u001B[22m v7.3.7\u001B[39m  \u001B[2mready in \u001B[0m\u001B[1m1660\u001B[22m\u001B[2m\u001B[0m ms\u001B[22m\r\n\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mLocal\u001B[22m:   \u001B[36mhttp://localhost:\u001B[1m5191\u001B[22m/\u001B[39m\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mNetwork\u001B[22m: \u001B[36mhttp://192.168.1.175:\u001B[1m5191\u001B[22m/\u001B[39m\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mNetwork\u001B[22m: \u001B[36mhttp://172.28.16.1:\u001B[1m5191\u001B[22m/\u001B[39m\r\n",
-        "durationMs": 3408
+        "outputSample": "HTTP 200\n\u003C!doctype html\u003E\r\n\u003Chtml lang=\u0022en\u0022\u003E\r\n  \u003Chead\u003E\n    \u003Cscript type=\u0022module\u0022\u003Eimport { injectIntoGlobalHook } from \u0022/@react-refresh\u0022;\ninjectIntoGlobalHook(window);\nwindow.$RefreshReg$ = () =\u003E {};\nwindow.$RefreshSig$ = () =\u003E (type) =\u003E type;\u003C/script\u003E\n\n    \u003Cscript type=\u0022module\u0022 src=\u0022/@vite/client\u0022\u003E\u003C/script\u003E\n\r\n    \u003Cmeta charset=\u0022UTF-8\u0022 /\u003E\r\n    \u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1.0\u0022 /\u003E\r\n    \u003Cmeta name=\u0022theme-color\u0022 content=\u0022#173b5e\u0022 /\u003E\r\n    \u003Cmeta name=\u0022description\u0022 content=\u0022Practice driving rules with the DriveWise interactive learning studio.\u0022 /\u003E\r\n    \u003Ctitle\u003EDriveWise AI \u2014 Learning Studio\u003C/title\u003E\r\n  \u003C/head\u003E\r\n  \u003Cbody\u003E\r\n    \u003Cdiv id=\u0022root\u0022\u003E\u003C/div\u003E\r\n    \u003Cscript type=\u0022module\u0022 src=\u0022/src/main.jsx\u0022\u003E\u003C/script\u003E\r\n  \u003C/body\u003E\r\n\u003C/html\u003E\r\n\n--- server output ---\n\r\n\u003E drivewise-ai@1.0.0 dev\r\n\u003E vite --host 0.0.0.0 --port=5191 --strictPort\r\n\r\n\r\n  \u001B[32m\u001B[1mVITE\u001B[22m v7.3.7\u001B[39m  \u001B[2mready in \u001B[0m\u001B[1m1600\u001B[22m\u001B[2m\u001B[0m ms\u001B[22m\r\n\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mLocal\u001B[22m:   \u001B[36mhttp://localhost:\u001B[1m5191\u001B[22m/\u001B[39m\r\n  \u001B[32m\u279C\u001B[39m  \u001B[1mNetwork\u001B[22m: \u001B[36mhttp://10.90.164.18:\u001B[1m5191\u001B[22m/\u001B[39m\r\n",
+        "durationMs": 3376
       }
     ],
     "executions": [
