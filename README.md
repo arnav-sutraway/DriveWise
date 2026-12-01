@@ -298,6 +298,10 @@ python manage.py runserver
 ```
 
 Open `http://127.0.0.1:8000/developer/` and sign in with that staff account. The
+same account works at `http://localhost:5173/developer/` while `npm run dev` is running,
+and at `http://127.0.0.1:8000/admin/`. With `DJANGO_DEBUG=true` (the default), Django
+trusts the Vite dev server's origin, so sign-in through port 5173 needs no extra setup.
+If it reports "Invalid server response", restart `runserver` after pulling. The
 portal includes document management, file/text/URL ingestion, chunk previews,
 response evaluations, and persisted RAG configuration. Django session
 authentication and `is_staff` authorization protect every Developer API
