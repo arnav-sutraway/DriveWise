@@ -46,7 +46,8 @@ export default function LearningWorkspace() {
   const handleVisualization = (visualization) => {
     if (visualization.scene === 'intersection') {
       setScenarioId(visualization.scenario_id);
-      changeExperience('lesson');
+      // Switch directly: the route transition unmounts CoachChat and drops its pending answer.
+      setExperience('lesson');
       setIntersectionAutoPlayKey((current) => current + 1);
       return;
     }
@@ -54,7 +55,7 @@ export default function LearningWorkspace() {
     setParkingScenarioId(visualization.scenario_id);
     setParkingOpened(true);
     setParkingAutoPlayRequest(true);
-    changeExperience('parking');
+    setExperience('parking');
     revealParking();
   };
 
