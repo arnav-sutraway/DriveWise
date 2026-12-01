@@ -58,6 +58,8 @@ class SystemConfiguration(models.Model):
     answer_similarity_threshold = models.FloatField(default=0.75)
     embedding_model = models.CharField(max_length=255, blank=True)
     llm_model = models.CharField(max_length=255, blank=True)
+    # Order intents are checked in, set in Prompt Strategies (US 8); empty = default order.
+    prompt_intent_order = models.JSONField(default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def save(self, *args, **kwargs):
@@ -71,6 +73,27 @@ class SystemConfiguration(models.Model):
             top_k=settings.RAG_TOP_K,
             similarity_threshold=settings.RAG_MIN_SCORE,
         )
+
+
+class PromptStrategySetting(models.Model):
+    """A developer's prompt strategy for one intent (US 8): an edit to a built-in intent, or
+    a custom response type created in the Developer Portal (is_custom).
+
+    Built-in intents without a row use the defaults in apps.chat.services.strategies.
+    """
+
+    intent = models.CharField(max_length=40, unique=True)
+    is_custom = models.BooleanField(default=False)
+    label = models.CharField(max_length=60, blank=True)         # custom types only
+    description = models.CharField(max_length=200, blank=True)  # custom types only
+    enabled = models.BooleanField(default=True)
+    instructions = models.TextField(blank=True)     # one instruction per line
+    word_limit = models.PositiveIntegerField()
+    trigger_phrases = models.TextField(blank=True)  # one phrase per line
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return self.intent
 
 
 class EvaluationTest(models.Model):

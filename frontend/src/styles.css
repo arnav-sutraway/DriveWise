@@ -1523,6 +1523,22 @@ main {
   line-height: 1.65;
 }
 
+/* Keep the line breaks in step-by-step and quiz answers. */
+.coach-message > p {
+  white-space: pre-line;
+}
+
+.intent-tag {
+  margin-left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #eaf2f7;
+  color: #284f68;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .question-form .question-input {
   min-height: 52px;
   border-radius: 10px;
@@ -5004,6 +5020,7 @@ main {
   }
 }
 
+<<<<<<< HEAD
 .parallel-lesson-panel .parking-heading {
   margin-bottom: 10px;
 }
@@ -5476,3 +5493,32 @@ main {
     flex: 1;
   }
 }
+=======
+/* Developer Portal: Prompt Strategies (story 8) */
+.dev-prompts { display: flex; flex-direction: column; gap: 14px; }
+.dev-prompts code { padding: 1px 5px; border-radius: 4px; background: rgba(127, 137, 141, 0.16); font-size: 0.95em; }
+.dev-prompts h2 code { margin-left: 6px; font-size: 10px; font-weight: 600; color: #8e999c; }
+.dev-prompt-test { display: flex; gap: 10px; }
+.dev-prompt-test input { flex: 1; min-width: 0; border: 1px solid var(--app-border, #dce6eb); border-radius: 8px; background: transparent; color: inherit; padding: 10px 11px; font: inherit; font-size: 12px; }
+.dev-prompt-test + .dev-edit-hint { margin-top: 8px; }
+.dev-prompt-result { margin-top: 14px; }
+.dev-prompt-result > p { margin: 0 0 10px; color: #929d9f; font-size: 12px; }
+.dev-prompt-result .dev-preview { max-height: 360px; margin: 0 0 8px; padding-bottom: 12px; border-bottom: 1px solid var(--app-border, #e3eaee); }
+.dev-rule-list { margin: 0 0 12px; padding-left: 20px; color: #929d9f; font-size: 12px; line-height: 1.7; }
+.dev-strategy { display: flex; flex-direction: column; gap: 14px; }
+.dev-strategy-head { display: flex; align-items: flex-start; gap: 8px; }
+.dev-strategy-head > div { flex: 1; }
+.dev-strategy-head h2 { margin-bottom: 4px; }
+.dev-toggle { display: flex; align-items: center; gap: 8px; color: #929d9f; font-size: 12px; }
+.dev-strategy-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.dev-strategy-foot .dev-field { width: 140px; }
+.dev-prompt-actions { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; background: var(--app-bg, transparent); }
+@media (max-width: 720px) {
+  .dev-prompt-test, .dev-strategy-head { flex-wrap: wrap; }
+  .dev-prompts .dev-form-grid { grid-template-columns: 1fr; }
+}
+.dev-order { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(196, 154, 99, 0.18); color: var(--app-accent, #c49a63); font-size: 11px; font-weight: 800; }
+.dev-move { display: flex; gap: 4px; }
+.dev-move button { min-width: 30px; padding: 4px 8px; }
+.dev-danger { color: #d98b7f; }
+>>>>>>> bce7d24b11f5047a08fbfe6173fcd0ecdcfb9d63

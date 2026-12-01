@@ -34,6 +34,8 @@ class RequestMonitoringTests(TestCase):
                     "answer": "Yield [1].",
                     "grounded": True,
                     "sources": [],
+                    "intent": "general",
+                    "intent_label": "General",
                     "visualization": None,
                 })
         bucket = PerformanceBucket.objects.get()

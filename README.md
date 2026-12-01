@@ -66,7 +66,8 @@ Pipeline (`backend/apps/`):
 | Clean and split text into chunks | `knowledge/services/preprocessing.py` |
 | Embed (`RAG_EMBEDDER=gemini`, or `hashing` offline) | `knowledge/services/embedding_generation.py` |
 | Retrieve (cosine search, `RAG_TOP_K`, `RAG_MIN_SCORE`) | `knowledge/services/vector_retrieval.py` |
-| Build prompt | `chat/services/prompts.py` |
+| Classify the question's intent (story 8) | `chat/services/intents.py`, `strategies.py` |
+| Build the prompt for that intent | `chat/services/prompts.py` |
 | Generate (Gemini `RAG_CHAT_MODEL`, or `RAG_LLM=claude_code` for local testing) | `chat/services/inference.py` |
 | Check the answer cites a retrieved passage | `chat/services/response_validation.py` |
 | Run the steps above | `chat/services/rag.py` |
@@ -86,6 +87,8 @@ Pipeline (`backend/apps/`):
       "official_url": null
     }
   ],
+  "intent": "procedure",
+  "intent_label": "Step-by-step",
   "visualization": { "scene": "parking", "scenario_id": "parallel" }
 }
 ```
@@ -93,6 +96,51 @@ Pipeline (`backend/apps/`):
 `sources` lists only the passages the answer cites (empty for ungrounded answers). `url` opens the exact copy the coach read: `GET /api/v1/documents/<id>/file/` serves the ingested file inline (only supported files inside `data/manuals/`), and `#page=N` opens PDFs at the cited page. `official_url` is the public original, taken from `backend/data/manuals/source_links.json` (file name → https URL; read per request, so editing it needs no re-ingest) or from the page URL for `ingest_url` documents. The chat shows each `[n]` as a link and lists the sources under the answer.
 
 `visualization` is `null` for ungrounded answers or questions that do not clearly name a supported demonstration. The server maps only to predefined scene IDs; the model cannot supply animation instructions or arbitrary IDs. A grounded four-way-stop question opens the intersection demo, while a grounded question about parallel, perpendicular, reverse-in, or angle parking opens that parking lesson. Errors: 400 bad input, 503 missing API key, 502 provider failure.
+
+## Dynamic prompts (story 8)
+
+The system prompt is built for each question at runtime instead of being one fixed string. Each
+question is matched to an intent, and that intent's strategy (instructions and word limit) is added
+to the shared grounding rules:
+
+| Intent | Example | Default answer style |
+| --- | --- | --- |
+| `practice` | "Quiz me on road signs" | Up to 3 quiz questions with cited answers, a scenario, or a memory aid |
+| `procedure` | "How do I parallel park?" | Numbered steps, each cited |
+| `explanation` | "Why do I yield at a roundabout?" | The rule plus the reason behind it, 1–2 short paragraphs |
+| `factual` | "What is the speed limit in a school zone?" | Direct answer in 1–3 sentences, numbers quoted exactly |
+| `general` | anything else | The original all-purpose prompt |
+
+**Managing it in the Developer Portal.** Sign in at `/developer` with a staff account and open
+**Prompt Strategies**. Developers can:
+
+- **Add their own response types** (for example "Comparison"), with a name, description,
+  instructions, trigger phrases, and word limit, and delete them later (up to 10).
+- **Edit any type**: turn it on or off, and change its instructions, trigger phrases, and word
+  limit. Built-in types keep their names and can be reset to their defaults.
+- **Change the check order** with the up/down arrows. Types are checked top to bottom and the first
+  matching trigger phrase wins; `general` is always the fallback. New types start at the top.
+- **Test a question**: see which type it gets, which trigger phrase matched, and the exact system
+  prompt, using unsaved edits and without calling the model.
+
+Saved changes apply to the next chat message.
+
+- Phrases match whole words, ignore case, and `*` stands for any words (`what does * mean`).
+  Matching needs no extra model call, so it adds no latency or API quota.
+- The grounding rules (passages only, `[n]` citations, `NO_ANSWER`, no invented numbers) are in
+  every prompt, including custom types, and are shown but locked, because the citation check
+  rejects answers without them.
+- Built-in defaults live in `chat/services/strategies.py` (trigger phrases in
+  `chat/services/intents.py`). Edits and custom types are stored in the `PromptStrategySetting`
+  table and the check order in `SystemConfiguration.prompt_intent_order` (migration
+  `knowledge.0005`). If they cannot be read, the defaults are used.
+- **Reset built-in types and order** restores the five built-in types and the default order;
+  custom types are kept and can be deleted individually.
+- The chat response includes `intent` and `intent_label`, and the chat shows the label on grounded
+  answers, including for custom types.
+- API (staff only): `GET`/`POST /api/v1/developer/prompts/` (`{"strategies": [...], "order": [...]}`),
+  `POST .../prompts/types/`, `DELETE .../prompts/types/<id>/`, `POST .../prompts/reset/`,
+  `POST .../prompts/preview/`.
 
 ## Usage
 
