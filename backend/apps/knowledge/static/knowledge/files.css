@@ -1,0 +1,9 @@
+.knowledge-files td { vertical-align: top; }
+.knowledge-files .file-title { white-space: normal; min-width: 260px; font-weight: 600; }
+.knowledge-files .file-name { white-space: normal; word-break: break-word; min-width: 240px; max-width: 340px; color: var(--body-quiet-color); }
+.knowledge-files .file-note { margin-top: 6px; font-weight: 400; font-size: 12px; color: #b26b00; }
+.knowledge-files .file-status { margin-top: 4px; font-size: 11px; color: var(--body-quiet-color); }
+.file-pill { display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+.file-pill.active { background: #e3f3e8; color: #23683f; }
+.file-pill.inactive { background: #fbeedb; color: #8a5200; }
+.knowledge-files .not-ingested { margin-top: 16px; border-left: 5px solid #d68b17; }

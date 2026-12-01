@@ -1,0 +1,71 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'monitoring/performance.css' %}"><link rel="stylesheet" href="{% static 'knowledge/files.css' %}">{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; Knowledge base files</div>{% endblock %}
+{% block nav-sidebar %}{% endblock %}
+
+{% block content %}
+<div class="performance knowledge-files">
+  <p class="intro">Every file the driving coach can draw answers from. A file is <strong>active</strong> when it has stored passages (chunks) the coach can retrieve.</p>
+  <form method="get" class="performance-toolbar">
+    <label for="type">Show</label>
+    <select id="type" name="type">
+      <option value="all" {% if file_type == "all" %}selected{% endif %}>All file types</option>
+      <option value="pdf" {% if file_type == "pdf" %}selected{% endif %}>PDFs only</option>
+    </select>
+    <button type="submit" class="button">Refresh</button>
+  </form>
+
+  {% if unavailable %}
+    <div class="performance-banner warning" role="alert"><strong>Knowledge base unavailable</strong><p>The file list could not be read. Refresh to try again.</p></div>
+  {% else %}
+    <div class="performance-banner{% if inactive_files or not_ingested %} warning{% elif active_files %} good{% endif %}" role="status">
+      <strong>{{ active_files }} of {{ total_files }} file{{ total_files|pluralize }} active</strong>
+      <span>Updated {{ updated_at|date:"H:i:s T" }}</span>
+    </div>
+    <div class="metric-grid">
+      <section class="metric-card"><h2>Active files</h2><p class="metric-value">{{ active_files }}</p><p>Used to answer questions</p></section>
+      <section class="metric-card"><h2>Active PDFs</h2><p class="metric-value">{{ active_pdfs }}</p><p>Rules PDFs the coach can cite</p></section>
+      <section class="metric-card"><h2>Inactive files</h2><p class="metric-value">{{ inactive_files }}</p><p>Stored but have no chunks</p></section>
+      <section class="metric-card"><h2>Stored chunks</h2><p class="metric-value">{{ total_chunks }}</p><p>Passages across listed files</p></section>
+    </div>
+
+    <section class="performance-section">
+      <h2>Uploaded files</h2>
+      {% if rows %}
+      <div class="table-scroll"><table>
+        <thead><tr>
+          <th scope="col">Status</th><th scope="col">Title</th><th scope="col">File</th><th scope="col">Type</th>
+          <th scope="col">Chunks</th><th scope="col">Size</th><th scope="col">Last processed</th><th scope="col">Links</th>
+        </tr></thead>
+        <tbody>{% for row in rows %}
+          <tr>
+            <td>{% if row.active %}<span class="file-pill active">Active</span>{% else %}<span class="file-pill inactive">Inactive</span>{% endif %}<div class="file-status">{{ row.status }}</div></td>
+            <td class="file-title">{{ row.title }}{% if row.note %}<div class="file-note">{{ row.note }}</div>{% endif %}</td>
+            <td class="file-name" title="{{ row.file_name }}">{{ row.file_name }}</td>
+            <td>{{ row.kind }}</td>
+            <td>{{ row.chunk_count }}</td>
+            <td>{% if row.size_bytes is not None %}{{ row.size_bytes|filesizeformat }}{% else %}—{% endif %}</td>
+            <td>{{ row.processed_at|date:"Y-m-d H:i T" }}</td>
+            <td>{% if row.file_url %}<a href="{{ row.file_url }}" target="_blank" rel="noopener noreferrer">Open file</a>{% endif %}{% if row.file_url and row.official_url %} · {% endif %}{% if row.official_url %}<a href="{{ row.official_url }}" target="_blank" rel="noopener noreferrer">Official source ↗</a>{% endif %}{% if not row.file_url and not row.official_url %}—{% endif %}</td>
+          </tr>
+        {% endfor %}</tbody>
+      </table></div>
+      {% else %}<p class="empty-note">{% if file_type == "pdf" %}No PDFs are in the knowledge base.{% else %}The knowledge base is empty.{% endif %} Run <code>python manage.py ingest_documents</code> to load the files in <code>backend/data/manuals/</code>.</p>{% endif %}
+    </section>
+
+    {% if not_ingested %}
+    <section class="performance-section not-ingested">
+      <h2>In the manuals folder but not in the knowledge base</h2>
+      <p>These files are in <code>backend/data/manuals/</code> but the coach cannot use them yet. Run <code>python manage.py ingest_documents</code> to add them.</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th scope="col">File</th><th scope="col">Type</th><th scope="col">Size</th></tr></thead>
+        <tbody>{% for item in not_ingested %}<tr><td class="file-name">{{ item.file_name }}</td><td>{{ item.kind }}</td><td>{{ item.size_bytes|filesizeformat }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </section>
+    {% endif %}
+    <p class="performance-footnote">Files are added in the Developer Portal or with <code>python manage.py ingest_documents</code>. Removing a file there removes its chunks, and it disappears from this list.</p>
+  {% endif %}
+</div>
+{% endblock %}

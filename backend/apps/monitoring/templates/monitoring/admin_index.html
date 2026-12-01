@@ -6,5 +6,9 @@
   <p style="padding: 0 16px 12px"><a href="{% url 'performance' %}">Open chatbot performance dashboard →</a></p>
   <p style="padding: 0 16px 12px"><a href="{% url 'usage' %}">View chatbot usage logs →</a></p>
 </div>
+<div class="module">
+  <h2>Knowledge base</h2>
+  <p style="padding: 0 16px 12px"><a href="{% url 'knowledge-files' %}">View uploaded knowledge base files →</a></p>
+</div>
 {{ block.super }}
 {% endblock %}
