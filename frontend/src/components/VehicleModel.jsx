@@ -1,58 +1,215 @@
-export default function VehicleModel({
+import { createContext, Suspense, useContext, useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Environment, Html, Lightformer, useGLTF } from '@react-three/drei';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { Box3, Color, Quaternion, Vector3 } from 'three';
+
+const MODEL_PATH = '/models/car-concept/CarConcept.gltf';
+const DRACO_PATH = '/models/car-concept/draco/';
+const BASIS_PATH = '/models/car-concept/basis/';
+const WHEEL_NAMES = ['WheelFrontL', 'WheelFrontR', 'WheelRearL', 'WheelRearR'];
+const VehicleLoaderContext = createContext(null);
+
+export function VehicleAssetProvider({ children }) {
+  const renderer = useThree((state) => state.gl);
+  const ktx2Loader = useMemo(
+    () => new KTX2Loader().setTranscoderPath(BASIS_PATH).setWorkerLimit(2).detectSupport(renderer),
+    [renderer],
+  );
+  const extendLoader = useMemo(
+    () => (loader) => loader.setKTX2Loader(ktx2Loader),
+    [ktx2Loader],
+  );
+  const pendingDisposal = useRef(null);
+
+  useEffect(() => {
+    if (pendingDisposal.current) {
+      window.clearTimeout(pendingDisposal.current);
+      pendingDisposal.current = null;
+    }
+    return () => {
+      pendingDisposal.current = window.setTimeout(() => {
+        ktx2Loader.dispose();
+        pendingDisposal.current = null;
+      }, 0);
+    };
+  }, [ktx2Loader]);
+
+  return <VehicleLoaderContext.Provider value={extendLoader}>{children}</VehicleLoaderContext.Provider>;
+}
+
+function VehicleAsset({
   color,
-  width = 0.76,
-  length = 1.25,
+  width,
+  length,
   highlight = false,
-  wheels = false,
+  wheelRotation = 0,
+  steeringAngle = 0,
 }) {
-  const bodyHeight = Math.min(0.42, width * 0.38);
-  const wheelX = width * 0.42;
-  const wheelZ = length * 0.31;
+  const extendLoader = useContext(VehicleLoaderContext);
+  const { scene } = useGLTF(MODEL_PATH, DRACO_PATH, false, extendLoader);
+  const vehicle = useMemo(() => {
+    const clone = scene.clone(true);
+    const materialClones = new Map();
+    const paint = new Color(color);
+
+    clone.traverse((node) => {
+      if (!node.isMesh) return;
+      node.castShadow = true;
+      node.receiveShadow = true;
+      if (node.name === 'License Plate' || node.name === 'InteriorSteeringEmblem') {
+        node.visible = false;
+      }
+
+      const replaceMaterial = (material) => {
+        if (!materialClones.has(material)) {
+          const copy = material.clone();
+          if (copy.name.toLowerCase().includes('paint')) {
+            copy.color.copy(paint);
+            copy.metalness = Math.max(copy.metalness, 0.45);
+            copy.roughness = Math.min(copy.roughness, 0.3);
+            if ('clearcoat' in copy) {
+              copy.clearcoat = Math.max(copy.clearcoat, 0.7);
+              copy.clearcoatRoughness = Math.min(copy.clearcoatRoughness, 0.16);
+            }
+          }
+          materialClones.set(material, copy);
+        }
+        return materialClones.get(material);
+      };
+
+      node.material = Array.isArray(node.material)
+        ? node.material.map(replaceMaterial)
+        : replaceMaterial(node.material);
+    });
+
+    const bounds = new Box3().setFromObject(clone);
+    const size = bounds.getSize(new Vector3());
+    const center = bounds.getCenter(new Vector3());
+    const scale = Math.min(width / size.x, length / size.z);
+    clone.scale.setScalar(scale);
+    clone.position.set(
+      -center.x * scale,
+      -bounds.min.y * scale,
+      -center.z * scale,
+    );
+
+    const wheels = WHEEL_NAMES
+      .map((name) => clone.getObjectByName(name))
+      .filter(Boolean)
+      .map((wheel) => ({ wheel, base: wheel.quaternion.clone() }));
+
+    return { clone, wheels };
+  }, [scene, color, width, length]);
+
+  const pendingMaterialDisposal = useRef(null);
+  useEffect(() => {
+    const pending = pendingMaterialDisposal.current;
+    if (pending?.vehicle === vehicle) {
+      window.clearTimeout(pending.timer);
+      pendingMaterialDisposal.current = null;
+    }
+    return () => {
+      const timer = window.setTimeout(() => {
+        const disposed = new Set();
+        vehicle.clone.traverse((node) => {
+          if (!node.isMesh) return;
+          const materials = Array.isArray(node.material) ? node.material : [node.material];
+          materials.forEach((material) => {
+            if (disposed.has(material)) return;
+            material.dispose();
+            disposed.add(material);
+          });
+        });
+        if (pendingMaterialDisposal.current?.vehicle === vehicle) {
+          pendingMaterialDisposal.current = null;
+        }
+      }, 0);
+      pendingMaterialDisposal.current = { vehicle, timer };
+    };
+  }, [vehicle]);
+
+  useEffect(() => {
+    vehicle.clone.traverse((node) => {
+      if (!node.isMesh) return;
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      materials.forEach((material) => {
+        if (material.emissive && material.name.toLowerCase().includes('paint')) {
+          material.emissive.set(highlight ? '#6b4818' : '#000000');
+          material.emissiveIntensity = highlight ? 0.32 : 0;
+        }
+      });
+    });
+  }, [highlight, vehicle]);
+
+  const wheelPose = useMemo(() => ({
+    up: new Vector3(0, 1, 0),
+    axle: new Vector3(1, 0, 0),
+    steering: new Quaternion(),
+    spin: new Quaternion(),
+  }), []);
+  useFrame(() => {
+    const steerQuaternion = wheelPose.steering.setFromAxisAngle(wheelPose.up, steeringAngle);
+    const spinQuaternion = wheelPose.spin.setFromAxisAngle(wheelPose.axle, wheelRotation);
+    vehicle.wheels.forEach(({ wheel, base }) => {
+      wheel.quaternion.copy(base);
+      if (wheel.name.startsWith('WheelFront')) wheel.quaternion.multiply(steerQuaternion);
+      wheel.quaternion.multiply(spinQuaternion);
+    });
+  });
 
   return (
-    <group>
-      <mesh position={[0, bodyHeight * 0.72, 0]} castShadow>
-        <boxGeometry args={[width, bodyHeight, length]} />
-        <meshStandardMaterial
-          color={color}
-          emissive={highlight ? '#f5bc58' : '#000000'}
-          emissiveIntensity={highlight ? 0.65 : 0}
-          roughness={0.45}
-        />
-      </mesh>
-      <mesh position={[0, bodyHeight * 1.38, -length * 0.02]}>
-        <boxGeometry args={[width * 0.75, bodyHeight * 0.6, length * 0.43]} />
-        <meshStandardMaterial color="#dcebf1" metalness={0.12} roughness={0.24} />
-      </mesh>
-      {[-1, 1].map((side) => (
-        <group key={side}>
-          <mesh position={[side * width * 0.31, bodyHeight * 0.69, length * 0.47]}>
-            <boxGeometry args={[width * 0.15, bodyHeight * 0.16, 0.055]} />
-            <meshStandardMaterial color="#fff0b3" emissive="#d39a3c" emissiveIntensity={0.12} />
-          </mesh>
-          <mesh position={[side * width * 0.31, bodyHeight * 0.69, -length * 0.47]}>
-            <boxGeometry args={[width * 0.15, bodyHeight * 0.16, 0.055]} />
-            <meshStandardMaterial color="#bd604d" />
-          </mesh>
-        </group>
-      ))}
-      {wheels && [-1, 1].flatMap((side) => [-1, 1].map((axle) => (
-        <mesh
-          key={`${side}-${axle}`}
-          position={[side * wheelX, 0.16, axle * wheelZ]}
-          rotation={[0, 0, Math.PI / 2]}
-          castShadow
-        >
-          <cylinderGeometry args={[0.17, 0.17, 0.12, 12]} />
-          <meshStandardMaterial color="#27343a" roughness={0.8} />
-        </mesh>
-      )))}
+    <group position={[0, 0.025, 0]}>
+      <primitive object={vehicle.clone} />
       {highlight && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
-          <ringGeometry args={[width * 0.78, width * 0.96, 32]} />
-          <meshBasicMaterial color="#f5bc58" transparent opacity={0.9} />
+          <ringGeometry args={[width * 0.7, width * 0.92, 48]} />
+          <meshBasicMaterial color="#e5b35d" transparent opacity={0.7} depthWrite={false} />
         </mesh>
       )}
     </group>
+  );
+}
+
+export function VehicleSceneEnvironment() {
+  return (
+    <>
+      <Environment resolution={128} frames={1}>
+        <Lightformer form="rect" intensity={3} position={[0, 7, -8]} scale={[14, 8, 1]} />
+        <Lightformer form="rect" intensity={2} position={[-8, 3, 0]} rotation={[0, Math.PI / 2, 0]} scale={[10, 5, 1]} />
+        <Lightformer form="rect" intensity={1.4} position={[8, 2, 1]} rotation={[0, -Math.PI / 2, 0]} scale={[8, 4, 1]} />
+      </Environment>
+      <hemisphereLight args={['#d7e0e0', '#48504c', 1.65]} />
+      <ambientLight intensity={0.38} />
+      <directionalLight
+        position={[-9, 15, 11]}
+        intensity={2.7}
+        color="#fff0d4"
+        castShadow
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
+        shadow-camera-left={-15}
+        shadow-camera-right={15}
+        shadow-camera-top={15}
+        shadow-camera-bottom={-15}
+        shadow-bias={-0.00025}
+      />
+    </>
+  );
+}
+
+export function VehicleLoading() {
+  return (
+    <Html center>
+      <span className="simulation-loading">Loading vehicle model…</span>
+    </Html>
+  );
+}
+
+export default function VehicleModel(props) {
+  return (
+    <Suspense fallback={<VehicleLoading />}>
+      <VehicleAsset {...props} />
+    </Suspense>
   );
 }

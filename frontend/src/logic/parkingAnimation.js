@@ -1,4 +1,8 @@
 import { getParkingScenario } from '../data/parkingScenarios.js';
+import {
+  steeringAngleFromCurvature,
+  wheelRotationFromDistance,
+} from './vehicleDynamics.js';
 
 export function getParkingDuration(scenarioId) {
   const scenario = getParkingScenario(scenarioId);
@@ -41,10 +45,45 @@ function cubicBezier(motion, progress) {
       + 6 * inverse * t * (points[2][1] - points[1][1])
       + 3 * t ** 2 * (points[3][1] - points[2][1]),
   ];
+  const secondDerivative = [
+    6 * inverse * (points[2][0] - 2 * points[1][0] + points[0][0])
+      + 6 * t * (points[3][0] - 2 * points[2][0] + points[1][0]),
+    6 * inverse * (points[2][1] - 2 * points[1][1] + points[0][1])
+      + 6 * t * (points[3][1] - 2 * points[2][1] + points[1][1]),
+  ];
 
   const movementYaw = Math.atan2(derivative[0], derivative[1]);
   const yaw = motion.direction === 'reverse' ? movementYaw + Math.PI : movementYaw;
-  return { position, yaw, direction: motion.direction };
+  const speedSquared = derivative[0] ** 2 + derivative[1] ** 2;
+  const curvature = speedSquared > 1e-8
+    ? (derivative[1] * secondDerivative[0] - derivative[0] * secondDerivative[1])
+      / (speedSquared ** 1.5)
+    : 0;
+  return {
+    position,
+    yaw,
+    direction: motion.direction,
+    steeringAngle: steeringAngleFromCurvature(
+      curvature,
+      2.45,
+      motion.direction,
+    ),
+  };
+}
+
+function motionDistance(motion, progress, sampleCount = 24) {
+  const end = Math.max(0, Math.min(1, progress));
+  const positionAt = (time) => cubicBezier(motion, time).position;
+  let distance = 0;
+  let previous = positionAt(0);
+
+  for (let index = 1; index <= sampleCount; index += 1) {
+    const time = end * (index / sampleCount);
+    const current = positionAt(time);
+    distance += Math.hypot(current[0] - previous[0], current[1] - previous[1]);
+    previous = current;
+  }
+  return distance;
 }
 
 export function getParkingFrame(scenarioId, elapsedMs) {
@@ -55,22 +94,46 @@ export function getParkingFrame(scenarioId, elapsedMs) {
     position: startPosition,
     yaw: scenario.layout.startYaw ?? 0,
     direction: 'stopped',
+    steeringAngle: 0,
   };
+  let travelledDistance = 0;
 
   for (const step of scenario.steps) {
     const end = cursor + step.durationMs;
     if (elapsedMs < end) {
-      if (!step.motion) return { ...pose, step };
+      if (!step.motion) {
+        return {
+          ...pose,
+          wheelRotation: wheelRotationFromDistance(travelledDistance, 'forward'),
+          step,
+        };
+      }
+      const progress = (elapsedMs - cursor) / step.durationMs;
+      const currentDistance = motionDistance(step.motion, progress);
+      const signedCurrentDistance = step.motion.direction === 'reverse'
+        ? -currentDistance
+        : currentDistance;
       return {
-        ...cubicBezier(step.motion, (elapsedMs - cursor) / step.durationMs),
+        ...cubicBezier(step.motion, progress),
+        wheelRotation: wheelRotationFromDistance(
+          travelledDistance + signedCurrentDistance,
+        ),
         step,
       };
     }
-    if (step.motion) pose = cubicBezier(step.motion, 1);
+    if (step.motion) {
+      pose = cubicBezier(step.motion, 1);
+      const directionSign = step.motion.direction === 'reverse' ? -1 : 1;
+      travelledDistance += directionSign * motionDistance(step.motion, 1);
+    }
     cursor = end;
   }
 
-  return { ...pose, step: scenario.steps[scenario.steps.length - 1] };
+  return {
+    ...pose,
+    wheelRotation: wheelRotationFromDistance(travelledDistance, 'forward'),
+    step: scenario.steps[scenario.steps.length - 1],
+  };
 }
 
 export function sampleParkingPath(motion, sampleCount = 24) {

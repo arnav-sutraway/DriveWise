@@ -154,6 +154,31 @@ Saved changes apply to the next chat message.
 
 Future scenario controls should be selected from the predefined frontend scenario set rather than supplied as arbitrary IDs or animation instructions.
 
+### 3D simulator assets and limits
+
+The driving and parking scenes use Three.js with React Three Fiber. The vehicle model is **Car Concept** by Eric Chadwick of Darmstadt Graphics Group GmbH (2024), distributed through Khronos Group's glTF Sample Assets under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Its local license and attribution are in `frontend/public/models/car-concept/LICENSE.md`. DriveWise adapts the model's color and scale, removes the excluded Khronos logo texture, and hides the license-plate and steering-emblem meshes.
+
+The lessons are deterministic, kinematic visual demonstrations: steering and wheel motion are derived from scripted paths. They do not use a vehicle physics or collision solver and are not a substitute for in-car instruction, a safe practice area, or an instructor's judgment.
+
+### Browser simulation engine evaluation
+
+Reviewed 2026-11-30 against the current React 19/Vite application and its four scripted parking exercises. The existing renderer is Three.js with React Three Fiber (R3F), which is specifically a React renderer for Three.js; the current R3F documentation pairs version 9 with React 19.
+
+| Option | Relevant strengths | Main production trade-off | Fit for DriveWise |
+| --- | --- | --- | --- |
+| **Keep Three.js / R3F** | Reuses the current React routes, controls, scene code, and assets. R3F supports declarative React scenes and frame-loop updates. | Three.js does not provide the vehicle dynamics currently missing; a physics library would be a separate addition and would still need a vehicle model and tuning. | **Recommended now.** The current need was scene and vehicle quality, not an engine rewrite. |
+| **Three.js / R3F + Rapier** | React-oriented Rapier binding; Rapier is WebAssembly-based and can add rigid-body collision and dynamics without replacing the renderer. | Adds asynchronous WASM loading and a physics layer; a general rigid-body solver alone does not make the car behave like a calibrated road vehicle. | Best incremental proof of concept if dynamic collisions or user-steered movement become product requirements. |
+| **Babylon.js + Havok** | Babylon documents a modern physics-plugin architecture and a Havok integration. | Rebuild the current R3F scenes, camera/control wiring, and React integration around a different renderer and scene API. | Consider only if the product grows into a broader physics-heavy 3D application. |
+| **PlayCanvas + Ammo.js** | Browser-focused engine; its physics documentation describes Ammo.js (Bullet via WebAssembly), and it provides a raycast vehicle-physics example. | Separate engine/runtime and authoring workflow to integrate with the existing React application. | A viable standalone simulator alternative, but not a low-risk incremental change here. |
+| **Unity Web** | A full game-engine workflow with dedicated web builds, profiling, and mobile optimization guidance. | Adds a separate C# project and web build/distribution pipeline alongside the React application. | Appropriate if the team needs Unity-specific tooling/assets enough to justify a separate embedded runtime. |
+| **Unreal Pixel Streaming** | Streams a remotely rendered Unreal application interactively to browser and mobile clients over WebRTC. | Requires a running GPU-capable application and streaming/network services; adds infrastructure, latency, and operating cost. | Not justified for these short, local browser demonstrations. |
+
+**Recommendation:** retain Three.js/R3F, use the upgraded local glTF vehicle and improved scene materials/lighting, and keep the current deterministic paths for instructional walkthroughs. If learners must steer freely or receive collision feedback, prototype one parking mode with Rapier before considering a renderer migration. Evaluate initial load, mobile frame time, collision behavior, and the vehicle model separately; do not present generic rigid-body motion as validated driving physics.
+
+On the current local build, the bundled vehicle model and decoder directory is 4.97 MiB, and Vite reports a 762 KiB minified Three.js chunk (205 KiB gzip) above its 750 KiB warning threshold. These are bundle measurements, not device performance results. Before production rollout, measure cold-cache load and frame time on representative mobile devices; route-level lazy loading and asset tuning are the next options if those measurements miss the product's performance budget.
+
+References: [Three.js documentation](https://threejs.org/docs/), [R3F introduction and React compatibility](https://r3f.docs.pmnd.rs/getting-started/introduction), [React Three Rapier](https://github.com/pmndrs/react-three-rapier), [Rapier JavaScript setup](https://rapier.rs/docs/user_guides/javascript/getting_started_js), [Babylon.js physics overview](https://doc.babylonjs.com/features/featuresDeepDive/physics/) and [physics engine integration](https://doc.babylonjs.com/features/featuresDeepDive/physics/usingPhysicsEngine), [PlayCanvas physics](https://developer.playcanvas.com/user-manual/physics/) and [vehicle-physics example](https://developer.playcanvas.com/tutorials/vehicle-physics/), [Unity Web platform](https://docs.unity.com/en-us/engine/6000.6/manual/platform-specific/webgl) and [Web build distribution](https://docs.unity.com/en-us/engine/6000.6/manual/platform-specific/webgl/building-distribution), and [Unreal Pixel Streaming](https://dev.epicgames.com/documentation/en-us/unreal-engine/pixel-streaming-in-unreal-engine).
+
 For local development, Django uses SQLite and a development-only secret key. Set `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, and `DJANGO_ALLOWED_HOSTS` appropriately before any non-local deployment. Production deployments should collect and serve static files from `backend/staticfiles/` or configure a static-file host.
 
 The `.azure/` directory contains project-planning and integration handoff documents from the original Azure planning workflow. Django and Vite do not read it at runtime, so it can be removed if those planning records are no longer useful.
