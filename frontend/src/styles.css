@@ -5020,7 +5020,6 @@ main {
   }
 }
 
-<<<<<<< HEAD
 .parallel-lesson-panel .parking-heading {
   margin-bottom: 10px;
 }
@@ -5493,7 +5492,6 @@ main {
     flex: 1;
   }
 }
-=======
 /* Developer Portal: Prompt Strategies (story 8) */
 .dev-prompts { display: flex; flex-direction: column; gap: 14px; }
 .dev-prompts code { padding: 1px 5px; border-radius: 4px; background: rgba(127, 137, 141, 0.16); font-size: 0.95em; }
@@ -5521,4 +5519,3 @@ main {
 .dev-move { display: flex; gap: 4px; }
 .dev-move button { min-width: 30px; padding: 4px 8px; }
 .dev-danger { color: #d98b7f; }
->>>>>>> bce7d24b11f5047a08fbfe6173fcd0ecdcfb9d63
