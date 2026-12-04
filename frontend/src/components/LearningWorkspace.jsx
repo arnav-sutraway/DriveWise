@@ -104,10 +104,10 @@ export default function LearningWorkspace() {
             <span>DriveWise <small>AI</small></span>
           </a>
           <nav aria-label="Main navigation">
-            <button type="button" onClick={() => startLearning('conversation')}>AI Instructor</button>
-            <button type="button" onClick={() => startLearning('scene')}>Driving Simulator</button>
-            <button type="button" onClick={openParkingSimulator}>Parking Simulator</button>
-            <a href="/developer/">Developer Portal</a>
+            <button type="button" onClick={() => startLearning('conversation')}>AI instructor</button>
+            <button type="button" onClick={() => startLearning('scene')}>Driving simulator</button>
+            <button type="button" onClick={openParkingSimulator}>Parking simulator</button>
+            <a href="/developer/">Developer portal</a>
           </nav>
           <button type="button" className="landing-start" onClick={() => startLearning('conversation')}>
             Start learning <span aria-hidden="true">↗</span>
@@ -144,7 +144,7 @@ export default function LearningWorkspace() {
               <p className="editorial-kicker">01 / AI DRIVING INSTRUCTOR</p>
               <h2>Ask the question.<br />Understand the road.</h2>
               <p>Get clear, practical guidance grounded in driving resources, then open the relevant situation in a 3D demonstration.</p>
-              <button type="button" className="text-action" onClick={() => startLearning('conversation')}>Ask the coach <span>↗</span></button>
+              <button type="button" className="text-action" onClick={() => startLearning('conversation')}>Ask the coach <span aria-hidden="true">↗</span></button>
             </div>
             <div className="chat-preview" aria-label="Example driving coach conversation">
               <div className="preview-top">
@@ -179,7 +179,7 @@ export default function LearningWorkspace() {
               <p className="editorial-kicker">02 / INTERACTIVE DEMONSTRATIONS</p>
               <h2>See it.<br />Understand it.<br />Practice it.</h2>
               <p>Follow right-of-way decisions, vehicle positions, and timing in a focused intersection walkthrough.</p>
-              <button type="button" className="text-action" onClick={() => startLearning('scene')}>Open driving simulator <span>↗</span></button>
+              <button type="button" className="text-action" onClick={() => startLearning('scene')}>Open driving simulator <span aria-hidden="true">↗</span></button>
             </div>
           </section>
 
@@ -188,7 +188,7 @@ export default function LearningWorkspace() {
               <p className="editorial-kicker">03 / PARKING PRACTICE</p>
               <h2>Every space.<br />A clearer sequence.</h2>
               <p>Move through parallel, perpendicular, reverse, and angle parking with a visual path and step-by-step guidance.</p>
-              <button type="button" className="text-action" onClick={openParkingSimulator}>Open parking simulator <span>↗</span></button>
+              <button type="button" className="text-action" onClick={openParkingSimulator}>Open parking simulator <span aria-hidden="true">↗</span></button>
             </div>
             <figure className="parking-preview">
               <img
