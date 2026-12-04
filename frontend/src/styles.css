@@ -2037,10 +2037,10 @@ main {
   background: transparent;
   color: rgba(255, 255, 255, 0.82);
   font-family: "Avenir Next", "Segoe UI", sans-serif;
-  font-size: 12px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
   letter-spacing: 0.01em;
-  transition: color 0.16s ease;
+  transition: color 100ms ease;
 }
 
 .landing-nav nav button:hover,
@@ -2050,25 +2050,33 @@ main {
 
 .landing-start {
   justify-self: end;
-  min-height: 42px;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
-  gap: 18px;
-  padding: 9px 13px 9px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 24px;
+  border: 1px solid #5b3e1a;
+  border-radius: 24px;
+  background: #c49a63;
+  color: #1b2023;
   font-family: "Avenir Next", "Segoe UI", sans-serif;
-  font-size: 12px;
-  font-weight: 750;
-  backdrop-filter: blur(12px);
-  transition: background 0.16s ease, border-color 0.16s ease;
+  font-size: 17px;
+  font-weight: 600;
+  box-shadow: 0 3px 0 rgba(74, 54, 30, 0.9), 0 0 0 1px rgba(196, 154, 99, 0.9),
+    0 8px 18px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -2px 0 rgba(89, 62, 24, 0.35);
+  transition: transform 100ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
 .landing-start:hover {
-  border-color: rgba(255, 255, 255, 0.48);
-  background: rgba(255, 255, 255, 0.14);
+  transform: translateY(-1px);
+  background: #d2aa73;
+}
+
+.landing-start:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(54, 38, 18, 0.38), 0 1px 0 rgba(89, 62, 24, 0.5);
 }
 
 .landing-main {
@@ -2091,7 +2099,7 @@ main {
 
 .hero-sky,
 .hero-vignette,
-.hero-3d {
+.hero-visual {
   position: absolute;
   inset: 0;
 }
@@ -2140,15 +2148,90 @@ main {
   to { transform: translateX(34px); }
 }
 
-.hero-3d {
+.hero-visual {
   z-index: 2;
-  filter: saturate(0.82) contrast(1.02);
+  overflow: hidden;
 }
 
-.hero-3d canvas {
+.hero-backdrop,
+.hero-foreground {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.hero-backdrop {
+  z-index: 0;
+}
+
+.hero-backdrop-poster,
+.hero-backdrop-video {
+  position: absolute;
+  inset: -8%;
+  display: block;
+  width: 116%;
+  height: 116%;
+  object-fit: cover;
+  object-position: center 55%;
+  filter: blur(24px) saturate(0.72) brightness(0.56) contrast(1.08);
+}
+
+.hero-backdrop-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(17, 21, 24, 0.62), rgba(17, 21, 24, 0.22) 54%, rgba(17, 21, 24, 0.42)),
+    linear-gradient(180deg, rgba(17, 21, 24, 0.12), transparent 48%, rgba(17, 21, 24, 0.38));
+}
+
+.hero-foreground {
+  z-index: 1;
+  left: 32%;
+  width: 68%;
+  --hero-foreground-mask: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.05) 5%,
+    rgba(0, 0, 0, 0.22) 11%,
+    rgba(0, 0, 0, 0.58) 18%,
+    rgba(0, 0, 0, 0.9) 24%,
+    #000 30%,
+    #000 76%,
+    rgba(0, 0, 0, 0.88) 83%,
+    rgba(0, 0, 0, 0.54) 90%,
+    rgba(0, 0, 0, 0.18) 96%,
+    transparent 100%
+  );
+  -webkit-mask-image: var(--hero-foreground-mask);
+  mask-image: var(--hero-foreground-mask);
+}
+
+.hero-poster,
+.hero-video {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: center 55%;
+  filter: saturate(0.78) contrast(1.05) brightness(0.84);
+}
+
+.hero-poster {
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 700ms ease;
+}
+
+.hero-poster--visible,
+.hero-visual--static .hero-poster {
+  opacity: 1;
+}
+
+.hero-video {
+  z-index: 0;
 }
 
 .hero-vignette {
@@ -2194,8 +2277,8 @@ main {
   font-family: "Avenir Next", "Segoe UI", sans-serif;
   font-size: clamp(48px, 6vw, 86px);
   font-weight: 650;
-  line-height: 0.98;
-  letter-spacing: -0.065em;
+  line-height: 1.06;
+  letter-spacing: -0.04em;
   text-wrap: balance;
   text-shadow: 0 3px 24px rgba(13, 32, 40, 0.12);
 }
@@ -2224,45 +2307,60 @@ main {
 
 .landing-primary,
 .landing-secondary {
-  min-height: 54px;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 34px;
-  border-radius: 3px;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 24px;
   font-family: "Avenir Next", "Segoe UI", sans-serif;
-  font-size: 13px;
-  font-weight: 800;
+  font-size: 17px;
+  font-weight: 600;
 }
 
 .landing-primary {
   min-width: 172px;
-  padding: 12px 16px;
-  border: 1px solid #edc67f;
+  padding: 0 24px;
+  border: 1px solid #5b3e1a;
   background: #dcae62;
   color: #17313e;
-  box-shadow: 0 12px 28px rgba(13, 32, 40, 0.16);
-  transition: transform 0.16s ease, background 0.16s ease;
+  box-shadow: 0 3px 0 rgba(74, 54, 30, 0.9), 0 0 0 1px rgba(196, 154, 99, 0.9),
+    0 8px 18px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -2px 0 rgba(89, 62, 24, 0.35);
+  transition: transform 100ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
 
 .landing-primary:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   background: #ecc77f;
+}
+
+.landing-primary:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(54, 38, 18, 0.38), 0 1px 0 rgba(89, 62, 24, 0.5);
 }
 
 .landing-secondary {
   min-width: 174px;
-  padding: 12px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(13, 38, 49, 0.22);
+  padding: 0 24px;
+  border: 1px solid #c49a63;
+  background: #22282c;
   color: #fff;
-  backdrop-filter: blur(10px);
-  transition: background 0.16s ease, border-color 0.16s ease;
+  box-shadow: 0 3px 0 #111518, 0 0 0 1px rgba(196, 154, 99, 0.65),
+    0 8px 18px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.38);
+  transition: transform 100ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .landing-secondary:hover {
-  border-color: rgba(255, 255, 255, 0.48);
-  background: rgba(13, 38, 49, 0.36);
+  transform: translateY(-1px);
+  border-color: #e4c28e;
+  background: #30383c;
+}
+
+.landing-secondary:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.42), 0 1px 0 rgba(0, 0, 0, 0.5);
 }
 
 .hero-coordinate {
@@ -2345,25 +2443,32 @@ main {
 }
 
 .text-action {
-  min-height: 44px;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
-  gap: 38px;
+  justify-content: center;
+  gap: 10px;
   margin-top: 28px;
-  padding: 8px 0;
-  border: 0;
-  border-bottom: 1px solid #9caa9e;
+  padding: 0 24px;
+  border: 1px solid #1e4b5b;
+  border-radius: 24px;
   background: transparent;
   color: #1e4b5b;
   font-family: "Avenir Next", "Segoe UI", sans-serif;
-  font-size: 12px;
-  font-weight: 800;
-  transition: gap 0.16s ease, border-color 0.16s ease;
+  font-size: 17px;
+  font-weight: 600;
+  box-shadow: 0 3px 0 rgba(12, 31, 40, 0.55), 0 8px 18px rgba(12, 31, 40, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48), inset 0 -2px 0 rgba(12, 31, 40, 0.2);
+  transition: transform 100ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
 }
 
 .text-action:hover {
-  gap: 44px;
-  border-color: #1e4b5b;
+  transform: translateY(-1px);
+}
+
+.text-action:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.3), 0 1px 0 rgba(12, 31, 40, 0.5);
 }
 
 .chat-preview {
@@ -2491,7 +2596,7 @@ main {
   left: 24px;
   right: 24px;
   bottom: 24px;
-  height: 54px;
+  height: 58px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -2504,12 +2609,19 @@ main {
 }
 
 .preview-input button {
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 4px;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border: 1px solid #c49a63;
+  border-radius: 50%;
   background: #1f4b5b;
   color: #fff;
+  transition: transform 100ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.preview-input button:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
 }
 
 .simulator-section {
@@ -2810,9 +2922,16 @@ main {
       linear-gradient(180deg, rgba(13, 34, 43, 0.2) 0%, transparent 32%, rgba(13, 34, 43, 0.82) 100%);
   }
 
-  .hero-3d {
-    left: -22%;
-    width: 144%;
+  .hero-foreground {
+    left: 0;
+    width: 100%;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .hero-poster,
+  .hero-video {
+    object-position: center center;
   }
 
   .cinematic-copy {
@@ -2833,13 +2952,16 @@ main {
   }
 
   .landing-actions {
+    flex-direction: column;
     align-items: stretch;
+    gap: 10px;
   }
 
   .landing-primary,
   .landing-secondary {
     min-width: 0;
-    flex: 1;
+    width: 100%;
+    flex: 0 0 auto;
   }
 
   .hero-coordinate {
@@ -4306,16 +4428,78 @@ main {
 }
 
 .landing-shell .landing-start,
-.landing-shell .landing-secondary {
-  border-color: #41494d;
-  background: rgba(25, 30, 34, 0.74);
-  color: #e5e7e4;
+.landing-shell .landing-primary,
+.landing-shell .landing-secondary,
+.landing-shell .text-action {
+  min-height: 48px;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 24px;
+  border-radius: 24px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0;
+  transition:
+    transform 100ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease;
+}
+
+.landing-shell .landing-start,
+.landing-shell .landing-primary {
+  border: 1px solid #5b3e1a;
+  background: #c49a63;
+  color: #1b2023;
+  box-shadow:
+    0 3px 0 rgba(74, 54, 30, 0.9),
+    0 0 0 1px rgba(196, 154, 99, 0.9),
+    0 8px 18px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -2px 0 rgba(89, 62, 24, 0.35);
+}
+
+.landing-shell .landing-secondary,
+.landing-shell .text-action {
+  border: 1px solid #c49a63;
+  background: #22282c;
+  color: #f2eee7;
+  backdrop-filter: none;
+  box-shadow:
+    0 3px 0 #111518,
+    0 0 0 1px rgba(196, 154, 99, 0.65),
+    0 8px 18px rgba(0, 0, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.38);
 }
 
 .landing-shell .landing-start:hover,
-.landing-shell .landing-secondary:hover {
-  border-color: #866c4b;
-  background: rgba(42, 44, 42, 0.94);
+.landing-shell .landing-primary:hover {
+  transform: translateY(-1px);
+  background: #d2aa73;
+}
+
+.landing-shell .landing-secondary:hover,
+.landing-shell .text-action:hover {
+  transform: translateY(-1px);
+  border-color: #e4c28e;
+  background: #30383c;
+}
+
+.landing-shell .landing-start:active,
+.landing-shell .landing-primary:active,
+.landing-shell .landing-secondary:active,
+.landing-shell .text-action:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.38), 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.landing-shell button:focus-visible,
+.landing-shell a:focus-visible {
+  outline: 3px solid #f0d7b1;
+  outline-offset: 3px;
 }
 
 .landing-shell .cinematic-hero {
@@ -4338,24 +4522,15 @@ main {
   background: rgba(221, 224, 215, 0.1);
 }
 
-.landing-shell .hero-3d {
-  filter: saturate(0.7) contrast(1.08) brightness(0.86);
+.landing-shell .hero-poster,
+.landing-shell .hero-video {
+  filter: saturate(0.72) contrast(1.06) brightness(0.73) blur(5px);
 }
 
 .landing-shell .hero-vignette {
   background:
     linear-gradient(90deg, rgba(17, 21, 24, 0.82), rgba(17, 21, 24, 0.24) 48%, transparent 76%),
     linear-gradient(180deg, rgba(17, 21, 24, 0.16), transparent 48%, rgba(17, 21, 24, 0.6));
-}
-
-.landing-shell .landing-primary {
-  border-color: #d3ae79;
-  background: #c49a63;
-  color: #1b2023;
-}
-
-.landing-shell .landing-primary:hover {
-  background: #d2aa73;
 }
 
 .landing-shell .landing-eyebrow span {
@@ -4394,12 +4569,12 @@ main {
 }
 
 .landing-shell .text-action {
-  border-bottom-color: #78674f;
-  color: #d2ae7b;
+  border-color: #c49a63;
+  color: #f2eee7;
 }
 
 .landing-shell .text-action:hover {
-  border-color: #d2ae7b;
+  border-color: #e4c28e;
 }
 
 .landing-shell .chat-preview {
@@ -4412,10 +4587,19 @@ main {
   border-bottom-color: #394247;
 }
 
-.landing-shell .preview-avatar,
-.landing-shell .preview-input button {
+.landing-shell .preview-avatar {
   background: #353e43;
   color: #d7b27d;
+}
+
+.landing-shell .preview-input button {
+  border-color: #5b3e1a;
+  background: #c49a63;
+  color: #1b2023;
+}
+
+.landing-shell .preview-input button:hover {
+  background: #d2aa73;
 }
 
 .landing-shell .preview-top strong {
