@@ -77,7 +77,7 @@ describe('parking lesson paths', () => {
     (scenarioId) => {
       const scenario = getParkingScenario(scenarioId);
       const motions = scenario.steps.filter((step) => step.motion).map((step) => step.motion);
-      let previousEnd = scenario.layout.startPosition ?? motions[0].from;
+      let previousEnd = motions[0].from;
 
       for (const motion of motions) {
         expect(motion.from).toEqual(previousEnd);
@@ -115,6 +115,51 @@ describe('parking lesson paths', () => {
       }
     },
   );
+
+  it.each(['parallel', 'perpendicular', 'reverse', 'angle'])(
+    'moves the %s vehicle smoothly without spinning or teleporting',
+    (scenarioId) => {
+      const duration = getParkingDuration(scenarioId);
+      let previous = getParkingFrame(scenarioId, 0);
+      for (let elapsed = 20; elapsed <= duration; elapsed += 20) {
+        const frame = getParkingFrame(scenarioId, elapsed);
+        const turn = Math.abs(Math.atan2(
+          Math.sin(frame.yaw - previous.yaw),
+          Math.cos(frame.yaw - previous.yaw),
+        ));
+        const moved = Math.hypot(
+          frame.position[0] - previous.position[0],
+          frame.position[1] - previous.position[1],
+        );
+        expect(turn, `${scenarioId} heading jump at ${elapsed}ms`).toBeLessThan(0.05);
+        expect(moved, `${scenarioId} position jump at ${elapsed}ms`).toBeLessThan(0.15);
+        previous = frame;
+      }
+    },
+  );
+
+  it('keeps the parallel demo off the curb and within the practice car’s steering lock', () => {
+    const scenario = getParkingScenario('parallel');
+    const duration = getParkingDuration('parallel');
+    for (let elapsed = 0; elapsed <= duration; elapsed += 40) {
+      const frame = getParkingFrame('parallel', elapsed);
+      const curb = getCurbDistances(
+        { x: frame.position[0], z: frame.position[1], yaw: frame.yaw },
+        scenario.layout.curbZ,
+      );
+      expect(curb.bodyDistance, `curb contact at ${elapsed}ms`).toBeGreaterThan(0);
+      expect(Math.abs(frame.steeringAngle))
+        .toBeLessThanOrEqual(PARALLEL_PARKING_LIMITS.maximumSteeringAngle);
+    }
+
+    const finish = getParkingFrame('parallel', duration);
+    const finalCurb = getCurbDistances(
+      { x: finish.position[0], z: finish.position[1], yaw: finish.yaw },
+      scenario.layout.curbZ,
+    );
+    expect(finalCurb.wheelDistance).toBeGreaterThanOrEqual(PARALLEL_PARKING_LIMITS.practiceMinDistance);
+    expect(finalCurb.wheelDistance).toBeLessThanOrEqual(PARALLEL_PARKING_LIMITS.practiceMaxDistance);
+  });
 
   it('supports direct step selection and a stable reverse-parking starting pose', () => {
     expect(getParkingStepIndex('parallel', 0)).toBe(0);
@@ -198,6 +243,19 @@ describe('parking lesson paths', () => {
     );
     expect(reversing.gear).toBe('D');
 
+    // Yaw grows as the nose swings left. Steering right turns the nose right
+    // going forward; in reverse the rear goes right and the nose swings left.
+    const forwardPose = { ...INITIAL_PARKING_POSE, speed: 1 };
+    const forwardRight = stepParallelParkingVehicle(
+      forwardPose,
+      { throttle: true, brake: false, steering: 1 },
+      0.05,
+      [],
+      -2.65,
+    );
+    expect(forwardRight.yaw).toBeLessThan(forwardPose.yaw);
+    expect(forwardRight.steeringAngle).toBeLessThan(0);
+
     const reversePose = { ...INITIAL_PARKING_POSE, gear: 'R' };
     const reversingRight = stepParallelParkingVehicle(
       reversePose,
@@ -207,7 +265,7 @@ describe('parking lesson paths', () => {
       -2.65,
     );
     expect(reversingRight.speed).toBeLessThan(0);
-    expect(reversingRight.yaw).toBeLessThan(reversePose.yaw);
+    expect(reversingRight.yaw).toBeGreaterThan(reversePose.yaw);
 
     const collision = stepParallelParkingVehicle(
       INITIAL_PARKING_POSE,
@@ -225,7 +283,7 @@ describe('parking lesson paths', () => {
       ...INITIAL_PARKING_POSE,
       x: 0,
       z: -3.77,
-      yaw: -Math.PI / 2,
+      yaw: Math.PI / 2,
       gear: 'P',
       parkingBrake: true,
     };

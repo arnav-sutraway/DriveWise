@@ -5,6 +5,7 @@ import { askCoach } from '../services/chatApi.js';
 import { clearChatHistory, loadChatHistory, saveChatHistory } from '../services/chatHistory.js';
 import { normalizeSources, sourceLabel, splitCitations } from '../services/citations.js';
 import { answerStyleLabel } from '../services/intents.js';
+import BrandMark from './BrandMark.jsx';
 
 const linkProps = { target: '_blank', rel: 'noopener noreferrer' };
 
@@ -117,7 +118,7 @@ export default function CoachChat({ onVisualization }) {
   return (
     <section className="panel chat-panel" id="conversation" aria-labelledby="coach-heading">
       <div className="panel-heading">
-        <div className="avatar" aria-hidden="true">DW</div>
+        <BrandMark className="brand-logo-avatar" />
         <div>
           <h2 id="coach-heading">Coach conversation</h2>
           <p>Grounded driving guidance</p>
@@ -151,7 +152,7 @@ export default function CoachChat({ onVisualization }) {
             ) : (
               <>
                 <div className="message-author">
-                  <span className="avatar avatar-small">DW</span>
+                  <BrandMark className="brand-logo-small" />
                   DriveWise coach
                   {answerStyleLabel(message.intent, message.intentLabel) && (
                     <span className="intent-tag" title="Answer style chosen for this type of question">
@@ -171,7 +172,7 @@ export default function CoachChat({ onVisualization }) {
         ))}
         {loading && (
           <div className="coach-message loading-message" role="status" aria-label="Coach is preparing a response">
-            <div className="message-author"><span className="avatar avatar-small">DW</span> DriveWise coach</div>
+            <div className="message-author"><BrandMark className="brand-logo-small" /> DriveWise coach</div>
             <div className="skeleton skeleton-wide" />
             <div className="skeleton" />
             <div className="skeleton skeleton-short" />

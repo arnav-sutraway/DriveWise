@@ -3,9 +3,20 @@ import { CoachChat } from './index.js';
 import IntersectionScene from './IntersectionScene.jsx';
 import ParkingSimulator from './ParkingSimulator.jsx';
 import HeroScene from './HeroScene.jsx';
+import BrandMark from './BrandMark.jsx';
 
 // In development Vite (port 5173) and Django (port 8000) are separate servers; in production Django serves both.
 const ADMIN_URL = import.meta.env.DEV ? 'http://127.0.0.1:8000/admin/' : '/admin/';
+
+function ArrowIcon({ direction = 'up-right' }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+      {direction === 'down'
+        ? <path d="M8 2.75v10.5M3.5 8.75 8 13.25l4.5-4.5" />
+        : <path d="M4.25 11.75 11.75 4.25M5.5 4.25h6.25v6.25" />}
+    </svg>
+  );
+}
 
 export default function LearningWorkspace() {
   const [landing, setLanding] = useState(true);
@@ -100,7 +111,7 @@ export default function LearningWorkspace() {
       <div className="app-shell landing-shell" id="top">
         <header className="landing-nav">
           <a className="brand landing-brand" href="#top" aria-label="DriveWise AI home">
-            <span className="brand-mark" aria-hidden="true">DW</span>
+            <BrandMark />
             <span>DriveWise <small>AI</small></span>
           </a>
           <nav aria-label="Main navigation">
@@ -110,7 +121,7 @@ export default function LearningWorkspace() {
             <a href="/developer/">Developer portal</a>
           </nav>
           <button type="button" className="landing-start" onClick={() => startLearning('conversation')}>
-            Start learning <span aria-hidden="true">↗</span>
+            Start learning <span aria-hidden="true"><ArrowIcon /></span>
           </button>
         </header>
 
@@ -128,8 +139,8 @@ export default function LearningWorkspace() {
               <h1 id="landing-title">Learn to drive.<br /><em>Before you hit the road.</em></h1>
               <p className="landing-lede">Ask driving questions, understand real situations, and see the rules demonstrated in interactive 3D.</p>
               <div className="landing-actions">
-                <button type="button" className="landing-primary" onClick={() => startLearning('conversation')}>Start learning <span>↗</span></button>
-                <button type="button" className="landing-secondary" onClick={() => startLearning('scene')}>Explore simulators <span>↓</span></button>
+                <button type="button" className="landing-primary" onClick={() => startLearning('conversation')}>Start learning <span aria-hidden="true"><ArrowIcon /></span></button>
+                <button type="button" className="landing-secondary" onClick={() => startLearning('scene')}>Explore simulators <span aria-hidden="true"><ArrowIcon direction="down" /></span></button>
               </div>
             </div>
             <div className="hero-coordinate" aria-hidden="true">
@@ -144,11 +155,11 @@ export default function LearningWorkspace() {
               <p className="editorial-kicker">01 / AI DRIVING INSTRUCTOR</p>
               <h2>Ask the question.<br />Understand the road.</h2>
               <p>Get clear, practical guidance grounded in driving resources, then open the relevant situation in a 3D demonstration.</p>
-              <button type="button" className="text-action" onClick={() => startLearning('conversation')}>Ask the coach <span aria-hidden="true">↗</span></button>
+              <button type="button" className="text-action" onClick={() => startLearning('conversation')}>Ask the coach <span aria-hidden="true"><ArrowIcon /></span></button>
             </div>
             <div className="chat-preview" aria-label="Example driving coach conversation">
               <div className="preview-top">
-                <span className="preview-avatar">DW</span>
+                <BrandMark className="brand-logo-avatar" />
                 <div><strong>DriveWise coach</strong><span>Four-way stop guidance</span></div>
                 <span className="preview-status"><i /> Practice mode</span>
               </div>
@@ -179,7 +190,7 @@ export default function LearningWorkspace() {
               <p className="editorial-kicker">02 / INTERACTIVE DEMONSTRATIONS</p>
               <h2>See it.<br />Understand it.<br />Practice it.</h2>
               <p>Follow right-of-way decisions, vehicle positions, and timing in a focused intersection walkthrough.</p>
-              <button type="button" className="text-action" onClick={() => startLearning('scene')}>Open driving simulator <span aria-hidden="true">↗</span></button>
+              <button type="button" className="text-action" onClick={() => startLearning('scene')}>Open driving simulator <span aria-hidden="true"><ArrowIcon /></span></button>
             </div>
           </section>
 
@@ -188,7 +199,7 @@ export default function LearningWorkspace() {
               <p className="editorial-kicker">03 / PARKING PRACTICE</p>
               <h2>Every space.<br />A clearer sequence.</h2>
               <p>Move through parallel, perpendicular, reverse, and angle parking with a visual path and step-by-step guidance.</p>
-              <button type="button" className="text-action" onClick={openParkingSimulator}>Open parking simulator <span aria-hidden="true">↗</span></button>
+              <button type="button" className="text-action" onClick={openParkingSimulator}>Open parking simulator <span aria-hidden="true"><ArrowIcon /></span></button>
             </div>
             <figure className="parking-preview">
               <img
@@ -206,7 +217,7 @@ export default function LearningWorkspace() {
           <section className="landing-final">
             <p className="editorial-kicker">READY WHEN YOU ARE</p>
             <h2>Build confidence<br />before the road does.</h2>
-            <button type="button" className="landing-primary" onClick={() => startLearning('conversation')}>Start learning <span>↗</span></button>
+            <button type="button" className="landing-primary" onClick={() => startLearning('conversation')}>Start learning <span aria-hidden="true"><ArrowIcon /></span></button>
           </section>
         </main>
         <footer><span className="footer-brand">DriveWise <small>AI</small></span><span>Practice makes safer decisions. <i>Always follow local traffic laws.</i></span><span className="footer-local"><i />Local practice experience</span></footer>
@@ -218,7 +229,7 @@ export default function LearningWorkspace() {
     <div className="app-shell unified-app">
       <header className="topbar unified-topbar">
         <a className="brand" href="#top" aria-label="DriveWise AI home" onClick={(event) => { event.preventDefault(); returnToLanding(); }}>
-          <span className="brand-mark" aria-hidden="true">DW</span><span>DriveWise <small>AI</small></span>
+          <BrandMark /><span>DriveWise <small>AI</small></span>
         </a>
         <nav className="unified-nav" aria-label="Application navigation">
           <button type="button" onClick={returnToLanding}>Home</button>

@@ -13,6 +13,7 @@ import {
   INITIAL_PARKING_POSE,
   PARALLEL_PARKING_LIMITS,
   evaluateParallelParkingAttempt,
+  getAngleFromCurb,
   getParallelParkingCoaching,
   inspectParallelParkingPose,
   stepParallelParkingVehicle,
@@ -44,6 +45,7 @@ function StaticVehicle({ vehicle }) {
         color={vehicle.color}
         width={VEHICLE_WIDTH}
         length={VEHICLE_LENGTH}
+        fit="footprint"
       />
     </group>
   );
@@ -61,9 +63,10 @@ function ParkingLot({ scenario }) {
       <meshBasicMaterial color="#dcae59" transparent opacity={0.17} depthWrite={false} />
     </mesh>
   );
+  const parallelBayLength = layout.bayLength ?? BAY_DEPTH;
   const parallelTargetFill = (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
-      <planeGeometry args={[BAY_DEPTH - 0.12, BAY_WIDTH - 0.12]} />
+      <planeGeometry args={[parallelBayLength - 0.12, BAY_WIDTH - 0.12]} />
       <meshBasicMaterial color="#dcae59" transparent opacity={0.17} depthWrite={false} />
     </mesh>
   );
@@ -85,11 +88,11 @@ function ParkingLot({ scenario }) {
           <ParkingLine position={[0, 0.025, -6.55]} size={[22, 0.035, 0.06]} color="#d8dfdd" />
           <group position={[0, 0, layout.targetCenter[1]]}>
             {parallelTargetFill}
-            {[-2.6, 2.6].map((x) => (
+            {[-parallelBayLength / 2, parallelBayLength / 2].map((x) => (
               <ParkingLine key={x} position={[x, 0.028, 0]} size={[0.07, 0.035, 2.45]} />
             ))}
             {[-1.22, 1.22].map((z) => (
-              <ParkingLine key={z} position={[0, 0.028, z]} size={[5.2, 0.035, 0.07]} />
+              <ParkingLine key={z} position={[0, 0.028, z]} size={[parallelBayLength, 0.035, 0.07]} />
             ))}
           </group>
           {layout.parkedCars.map((vehicle) => (
@@ -173,6 +176,7 @@ function MovingVehicle({ scenario, elapsed }) {
         color="#e9a23b"
         width={VEHICLE_WIDTH}
         length={VEHICLE_LENGTH}
+        fit="footprint"
         steeringAngle={frame.steeringAngle}
         wheelRotation={frame.wheelRotation}
       />
@@ -276,6 +280,7 @@ function PracticeVehicle({
         color="#e9a23b"
         width={VEHICLE_WIDTH}
         length={VEHICLE_LENGTH}
+        fit="footprint"
         steeringAngle={poseRef.current.steeringAngle ?? 0}
         wheelRotation={wheelRotationFromDistance(distanceRef.current)}
       />
@@ -424,10 +429,7 @@ function ParallelParkingLesson({
   const curbDistance = Math.max(0, telemetry.inspection.curbDistance);
   const feedback = getParallelParkingCoaching({
     offsetFromCenter: Math.abs(telemetry.pose.x),
-    angleFromCurb: Math.abs(
-      ((telemetry.pose.yaw + Math.PI / 2 + Math.PI) % (2 * Math.PI) + 2 * Math.PI)
-        % (2 * Math.PI) - Math.PI,
-    ),
+    angleFromCurb: getAngleFromCurb(telemetry.pose.yaw),
     collisionFree: telemetry.pose.collisionCount === 0 && !telemetry.inspection.collision,
     curbUntouched: !telemetry.pose.curbContact && !telemetry.inspection.curbContact,
     curbDistance,

@@ -5,14 +5,19 @@ const parallel = {
   description: 'Ease into a space between two vehicles, then finish parallel to the curb.',
   layout: {
     kind: 'parallel',
-    targetCenter: [0, -3.62],
-    targetYaw: -Math.PI / 2,
-    startPosition: [6.5, -5.8],
-    startYaw: -Math.PI / 2,
+    // Paths trace the rear axle so the body swings the way a real car does.
+    // The car drives toward +x, which puts the curb on its right.
+    pathReference: 'rearAxle',
+    targetCenter: [0, -3.66],
+    targetYaw: Math.PI / 2,
+    startPosition: [-6.5, -5.8],
+    startYaw: Math.PI / 2,
     curbZ: -2.65,
+    // About 22 ft of marked curb; the parked cars leave a ~24 ft gap.
+    bayLength: 6.8,
     parkedCars: [
-      { position: [-4.7, -3.62], rotation: -Math.PI / 2, color: '#728d98' },
-      { position: [4.7, -3.62], rotation: -Math.PI / 2, color: '#b77954' },
+      { position: [5.8, -3.62], rotation: Math.PI / 2, color: '#728d98' },
+      { position: [-5.8, -3.62], rotation: Math.PI / 2, color: '#b77954' },
     ],
   },
   steps: [
@@ -30,7 +35,7 @@ const parallel = {
       steering: 'Wheels straight',
       durationMs: 3400,
       motion: {
-        from: [6.5, -5.8], control1: [3.1, -5.8], control2: [-2.4, -5.8], to: [-4.65, -5.8],
+        from: [-7.725, -5.8], control1: [-3.844, -5.8], control2: [0.036, -5.8], to: [3.917, -5.8],
         direction: 'forward',
       },
     },
@@ -47,8 +52,10 @@ const parallel = {
       direction: 'Reverse',
       steering: 'Turn toward the curb',
       durationMs: 2600,
+      // Two tangent arcs: a 4.3 m-radius turn toward the curb, then a gentler
+      // 5.8 m countersteer. Both stay inside free practice's steering lock.
       motion: {
-        from: [-4.65, -5.8], control1: [-3.3, -5.8], control2: [-1.4, -5.25], to: [-0.75, -4.7],
+        from: [3.917, -5.8], control1: [2.958, -5.8], control2: [2.026, -5.479], to: [1.27, -4.889],
         direction: 'reverse',
       },
     },
@@ -57,9 +64,9 @@ const parallel = {
       instruction: 'When the rear is in and your front clears the vehicle ahead, steer away from the curb. This brings the nose back toward the lane while the rear continues into the space.',
       direction: 'Reverse',
       steering: 'Turn away from the curb',
-      durationMs: 2400,
+      durationMs: 3000,
       motion: {
-        from: [-0.75, -4.7], control1: [-0.4, -4.1], control2: [-0.1, -3.8], to: [0.05, -3.78],
+        from: [1.27, -4.889], control1: [0.25, -4.093], control2: [-1.006, -3.66], to: [-2.3, -3.66],
         direction: 'reverse',
       },
     },
@@ -68,9 +75,9 @@ const parallel = {
       instruction: 'Unwind the steering as the car aligns with the curb. Use a short forward or reverse correction to center it without touching either vehicle or the curb.',
       direction: 'Forward',
       steering: 'Straighten the wheels',
-      durationMs: 1100,
+      durationMs: 1400,
       motion: {
-        from: [0.05, -3.78], control1: [0.03, -3.78], control2: [0.2, -3.62], to: [0, -3.62],
+        from: [-2.3, -3.66], control1: [-1.942, -3.66], control2: [-1.583, -3.66], to: [-1.225, -3.66],
         direction: 'forward',
       },
     },

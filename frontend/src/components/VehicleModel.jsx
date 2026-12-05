@@ -9,6 +9,26 @@ const DRACO_PATH = '/models/car-concept/draco/';
 const BASIS_PATH = '/models/car-concept/basis/';
 const WHEEL_NAMES = ['WheelFrontL', 'WheelFrontR', 'WheelRearL', 'WheelRearR'];
 const VehicleLoaderContext = createContext(null);
+const footprintCache = new WeakMap();
+
+// Exact vertex bounds of the body, leaving out the side mirrors. The quick
+// Box3.setFromObject bounds are inflated by the rotated front-wheel boxes, so
+// fitting to them draws the car far smaller than its collision footprint.
+function measureBodyBounds(scene) {
+  if (footprintCache.has(scene)) return footprintCache.get(scene);
+  const bounds = new Box3();
+  const vertex = new Vector3();
+  scene.updateMatrixWorld(true);
+  scene.traverse((node) => {
+    if (!node.isMesh || /mirror/i.test(node.name)) return;
+    const position = node.geometry.attributes.position;
+    for (let index = 0; index < position.count; index += 1) {
+      bounds.expandByPoint(vertex.fromBufferAttribute(position, index).applyMatrix4(node.matrixWorld));
+    }
+  });
+  footprintCache.set(scene, bounds);
+  return bounds;
+}
 
 export function VehicleAssetProvider({ children }) {
   const renderer = useThree((state) => state.gl);
@@ -42,6 +62,7 @@ function VehicleAsset({
   color,
   width,
   length,
+  fit = 'contain',
   highlight = false,
   wheelRotation = 0,
   steeringAngle = 0,
@@ -83,15 +104,22 @@ function VehicleAsset({
         : replaceMaterial(node.material);
     });
 
-    const bounds = new Box3().setFromObject(clone);
+    // 'footprint' stretches the body to exactly width × length so the drawn car
+    // matches a collision box of that size. Height follows the length scale so
+    // the wheels stay round.
+    const bounds = fit === 'footprint' ? measureBodyBounds(scene) : new Box3().setFromObject(clone);
     const size = bounds.getSize(new Vector3());
     const center = bounds.getCenter(new Vector3());
-    const scale = Math.min(width / size.x, length / size.z);
-    clone.scale.setScalar(scale);
+    if (fit === 'footprint') {
+      const lengthScale = length / size.z;
+      clone.scale.set(width / size.x, lengthScale, lengthScale);
+    } else {
+      clone.scale.setScalar(Math.min(width / size.x, length / size.z));
+    }
     clone.position.set(
-      -center.x * scale,
-      -bounds.min.y * scale,
-      -center.z * scale,
+      -center.x * clone.scale.x,
+      -bounds.min.y * clone.scale.y,
+      -center.z * clone.scale.z,
     );
 
     const wheels = WHEEL_NAMES
@@ -100,7 +128,7 @@ function VehicleAsset({
       .map((wheel) => ({ wheel, base: wheel.quaternion.clone() }));
 
     return { clone, wheels };
-  }, [scene, color, width, length]);
+  }, [scene, color, width, length, fit]);
 
   const pendingMaterialDisposal = useRef(null);
   useEffect(() => {
@@ -148,8 +176,13 @@ function VehicleAsset({
     steering: new Quaternion(),
     spin: new Quaternion(),
   }), []);
-  useFrame(() => {
-    const steerQuaternion = wheelPose.steering.setFromAxisAngle(wheelPose.up, steeringAngle);
+  const displayedSteering = useRef(steeringAngle);
+  useFrame((_, delta) => {
+    // Ease the wheels toward the target so a countersteer reads as the wheel
+    // being turned rather than snapping in a single frame.
+    displayedSteering.current += (steeringAngle - displayedSteering.current)
+      * (1 - Math.exp(-delta * 14));
+    const steerQuaternion = wheelPose.steering.setFromAxisAngle(wheelPose.up, displayedSteering.current);
     const spinQuaternion = wheelPose.spin.setFromAxisAngle(wheelPose.axle, wheelRotation);
     vehicle.wheels.forEach(({ wheel, base }) => {
       wheel.quaternion.copy(base);

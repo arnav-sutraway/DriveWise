@@ -11,9 +11,9 @@ export const PARALLEL_PARKING_LIMITS = Object.freeze({
 });
 
 export const INITIAL_PARKING_POSE = Object.freeze({
-  x: 6.5,
+  x: -6.5,
   z: -5.8,
-  yaw: -Math.PI / 2,
+  yaw: Math.PI / 2,
   speed: 0,
   gear: 'D',
   parkingBrake: false,
@@ -22,6 +22,13 @@ export const INITIAL_PARKING_POSE = Object.freeze({
 });
 
 const clamp = (value, minimum, maximum) => Math.max(minimum, Math.min(maximum, value));
+
+// Angle between the car and the curb, measured against the direction of
+// traffic (the way the car enters the street).
+export function getAngleFromCurb(yaw) {
+  const difference = yaw - INITIAL_PARKING_POSE.yaw;
+  return Math.abs(Math.atan2(Math.sin(difference), Math.cos(difference)));
+}
 
 function dot(first, second) {
   return first[0] * second[0] + first[1] * second[1];
@@ -109,15 +116,21 @@ export function stepParallelParkingVehicle(pose, input, deltaSeconds, parkedCars
     speed = Math.sign(speed) * Math.max(0, Math.abs(speed) - 0.38 * dt);
   }
 
-  const steeringAngle = clamp(input.steering, -1, 1)
+  // input.steering is -1 (left) to 1 (right). Wheel angles are positive to the
+  // left, matching the model's +y rotation and VehicleModel's front wheels.
+  const steeringAngle = -clamp(input.steering, -1, 1)
     * PARALLEL_PARKING_LIMITS.maximumSteeringAngle;
-  const yaw = pose.yaw
-    + (speed / PARALLEL_PARKING_LIMITS.wheelBase)
-      * Math.tan(steeringAngle) * dt;
+  const { wheelBase } = PARALLEL_PARKING_LIMITS;
+  const yaw = pose.yaw + (speed / wheelBase) * Math.tan(steeringAngle) * dt;
+  // Bicycle model: the rear axle rolls along the heading and the body swings
+  // around it. Moving the centre directly would swing the rear out wide.
+  const halfWheelBase = wheelBase / 2;
+  const rearX = pose.x - Math.sin(pose.yaw) * halfWheelBase + Math.sin(yaw) * speed * dt;
+  const rearZ = pose.z - Math.cos(pose.yaw) * halfWheelBase + Math.cos(yaw) * speed * dt;
   const candidate = {
     ...next,
-    x: pose.x + Math.sin(yaw) * speed * dt,
-    z: pose.z + Math.cos(yaw) * speed * dt,
+    x: rearX + Math.sin(yaw) * halfWheelBase,
+    z: rearZ + Math.cos(yaw) * halfWheelBase,
     yaw,
     speed,
   };
@@ -151,9 +164,7 @@ export function evaluateParallelParkingAttempt(pose, checks, parkedCars, curbZ) 
   const inspection = inspectParallelParkingPose(pose, parkedCars, curbZ);
   const curbDistance = Math.max(0, inspection.curbDistance);
   const offsetFromCenter = Math.abs(pose.x);
-  const angleFromCurb = Math.abs(
-    ((pose.yaw + Math.PI / 2 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI,
-  );
+  const angleFromCurb = getAngleFromCurb(pose.yaw);
   const midpoint = offsetFromCenter <= 0.35;
   const aligned = angleFromCurb <= (7 * Math.PI) / 180;
   const collisionFree = pose.collisionCount === 0 && !inspection.collision;

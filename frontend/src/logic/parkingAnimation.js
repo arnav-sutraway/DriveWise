@@ -1,8 +1,29 @@
 import { getParkingScenario } from '../data/parkingScenarios.js';
 import {
+  VEHICLE_DYNAMICS,
   steeringAngleFromCurvature,
   wheelRotationFromDistance,
 } from './vehicleDynamics.js';
+
+const REAR_AXLE_OFFSET = VEHICLE_DYNAMICS.wheelbase / 2;
+
+// A scenario whose layout sets pathReference: 'rearAxle' traces the rear axle,
+// the point a real car pivots around. The body centre then sits half a
+// wheelbase ahead of the path along the heading.
+function pathOffset(scenario) {
+  return scenario.layout.pathReference === 'rearAxle' ? REAR_AXLE_OFFSET : 0;
+}
+
+function toVehiclePose(pose, offset) {
+  if (!offset) return pose;
+  return {
+    ...pose,
+    position: [
+      pose.position[0] + Math.sin(pose.yaw) * offset,
+      pose.position[1] + Math.cos(pose.yaw) * offset,
+    ],
+  };
+}
 
 export function getParkingDuration(scenarioId) {
   const scenario = getParkingScenario(scenarioId);
@@ -88,14 +109,16 @@ function motionDistance(motion, progress, sampleCount = 24) {
 
 export function getParkingFrame(scenarioId, elapsedMs) {
   const scenario = getParkingScenario(scenarioId);
+  const offset = pathOffset(scenario);
   let cursor = 0;
-  const startPosition = scenario.layout.startPosition ?? scenario.steps.find((step) => step.motion)?.motion.from;
-  let pose = {
-    position: startPosition,
-    yaw: scenario.layout.startYaw ?? 0,
-    direction: 'stopped',
-    steeringAngle: 0,
-  };
+  const startYaw = scenario.layout.startYaw ?? 0;
+  let pose = scenario.layout.startPosition
+    ? { position: scenario.layout.startPosition, yaw: startYaw }
+    : toVehiclePose({
+      position: scenario.steps.find((step) => step.motion)?.motion.from,
+      yaw: startYaw,
+    }, offset);
+  pose = { ...pose, direction: 'stopped', steeringAngle: 0 };
   let travelledDistance = 0;
 
   for (const step of scenario.steps) {
@@ -114,7 +137,7 @@ export function getParkingFrame(scenarioId, elapsedMs) {
         ? -currentDistance
         : currentDistance;
       return {
-        ...cubicBezier(step.motion, progress),
+        ...toVehiclePose(cubicBezier(step.motion, progress), offset),
         wheelRotation: wheelRotationFromDistance(
           travelledDistance + signedCurrentDistance,
         ),
@@ -122,7 +145,7 @@ export function getParkingFrame(scenarioId, elapsedMs) {
       };
     }
     if (step.motion) {
-      pose = cubicBezier(step.motion, 1);
+      pose = toVehiclePose(cubicBezier(step.motion, 1), offset);
       const directionSign = step.motion.direction === 'reverse' ? -1 : 1;
       travelledDistance += directionSign * motionDistance(step.motion, 1);
     }

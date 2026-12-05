@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import BrandMark from './BrandMark.jsx';
 
 const API = '/api/v1/developer';
 
@@ -97,7 +98,7 @@ export default function DeveloperPortal() {
   if (!session.authenticated) return (
     <main className="dev-login">
       <form className="dev-login-card" onSubmit={login}>
-        <span className="dev-logo">DW</span>
+        <BrandMark className="brand-logo-login" />
         <p className="dev-kicker">DRIVEWISE AI / INTERNAL</p>
         <h1>Developer Portal</h1>
         <p>Sign in with an authorized staff account.</p>
@@ -115,7 +116,7 @@ export default function DeveloperPortal() {
   return (
     <div className="dev-shell">
       <aside className="dev-sidebar">
-        <a className="dev-brand" href="/" aria-label="Return to the DriveWise landing page"><span>DW</span><div>DriveWise <small>Developer</small></div></a>
+        <a className="dev-brand" href="/" aria-label="Return to the DriveWise landing page"><BrandMark /><div>DriveWise <small>Developer</small></div></a>
         <nav>
           {sections.map(item => (
             <button key={item} className={section === item ? 'active' : ''} onClick={() => setSection(item)}>
