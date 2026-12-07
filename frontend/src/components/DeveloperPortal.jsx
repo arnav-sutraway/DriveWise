@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import BrandMark from './BrandMark.jsx';
+import SiteNavigation from './SiteNavigation.jsx';
 
 const API = '/api/v1/developer';
 
@@ -94,29 +95,39 @@ export default function DeveloperPortal() {
     setSession({ authenticated: false });
   }
 
-  if (!session) return <div className="dev-loading">Loading developer portal…</div>;
+  if (!session) return (
+    <>
+      <SiteNavigation active="developer" />
+      <div className="dev-loading">Loading developer portal…</div>
+    </>
+  );
   if (!session.authenticated) return (
-    <main className="dev-login">
-      <form className="dev-login-card" onSubmit={login}>
-        <BrandMark className="brand-logo-login" />
-        <p className="dev-kicker">DRIVEWISE AI / INTERNAL</p>
-        <h1>Developer Portal</h1>
-        <p>Sign in with an authorized staff account.</p>
-        <Field label="Username"><input name="username" required autoComplete="username" /></Field>
-        <Field label="Password"><input name="password" type="password" required autoComplete="current-password" /></Field>
-        {message && <div className="dev-alert error">{message}</div>}
-        <button className="dev-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        <a className="dev-back" href="/">← Back to DriveWise AI</a>
-      </form>
-    </main>
+    <>
+      <SiteNavigation active="developer" />
+      <main className="dev-login">
+        <form className="dev-login-card" onSubmit={login}>
+          <BrandMark className="brand-logo-login" />
+          <p className="dev-kicker">DRIVEWISE AI / INTERNAL</p>
+          <h1>Developer Portal</h1>
+          <p>Sign in with an authorized staff account.</p>
+          <Field label="Username"><input name="username" required autoComplete="username" /></Field>
+          <Field label="Password"><input name="password" type="password" required autoComplete="current-password" /></Field>
+          {message && <div className="dev-alert error">{message}</div>}
+          <button className="dev-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <a className="dev-back" href="/">← Back to DriveWise AI</a>
+        </form>
+      </main>
+    </>
   );
 
   const sections = ['Dashboard', 'Knowledge Base', 'Data Ingestion', 'Preprocessing', 'Prompt Strategies', 'Response Evaluation', 'System Configuration'];
 
   return (
-    <div className="dev-shell">
+    <>
+      <SiteNavigation active="developer" />
+      <div className="dev-shell">
       <aside className="dev-sidebar">
-        <a className="dev-brand" href="/" aria-label="Return to the DriveWise landing page"><BrandMark /><div>DriveWise <small>Developer</small></div></a>
+        <div className="dev-sidebar-title">Developer workspace</div>
         <nav>
           {sections.map(item => (
             <button key={item} className={section === item ? 'active' : ''} onClick={() => setSection(item)}>
@@ -138,6 +149,7 @@ export default function DeveloperPortal() {
         {section === 'System Configuration' && <Configuration config={config} refresh={refreshAll} notify={setMessage} />}
       </main>
     </div>
+    </>
   );
 }
 

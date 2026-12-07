@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { scenarios, suggestedQuestions, suggestedPrompt } from '../data/drivingScenarios.js';
 import { parkingScenarios } from '../data/parkingScenarios.js';
 import { askCoach } from '../services/chatApi.js';
@@ -62,6 +62,7 @@ export default function CoachChat({ onVisualization }) {
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState(loadChatHistory);
   const [loading, setLoading] = useState(false);
+  const submissionInProgress = useRef(false);
 
   useEffect(() => {
     saveChatHistory(messages);
@@ -77,7 +78,8 @@ export default function CoachChat({ onVisualization }) {
 
   const sendQuestion = async (text) => {
     const prompt = text.trim();
-    if (!prompt || loading) return;
+    if (!prompt || submissionInProgress.current || loading) return;
+    submissionInProgress.current = true;
     setQuestion('');
     setMessages((current) => [...current, { role: 'user', content: prompt }]);
     setLoading(true);
@@ -106,6 +108,7 @@ export default function CoachChat({ onVisualization }) {
         content: `The Django backend could not respond: ${error.message}`,
       }]);
     } finally {
+      submissionInProgress.current = false;
       setLoading(false);
     }
   };
@@ -113,6 +116,10 @@ export default function CoachChat({ onVisualization }) {
   const submitQuestion = (event) => {
     event.preventDefault();
     void sendQuestion(question);
+  };
+
+  const handleInputKeyDown = (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) submitQuestion(event);
   };
 
   return (
@@ -187,6 +194,7 @@ export default function CoachChat({ onVisualization }) {
           placeholder={suggestedPrompt}
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={handleInputKeyDown}
           rows={2}
           disabled={loading}
         />

@@ -5789,3 +5789,163 @@ main {
 .dev-move { display: flex; gap: 4px; }
 .dev-move button { min-width: 30px; padding: 4px 8px; }
 .dev-danger { color: #d98b7f; }
+
+:root {
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+}
+
+.unified-topbar {
+  height: 82px;
+  grid-template-columns: 215px minmax(0, 1fr) 82px;
+}
+
+.unified-topbar .brand {
+  font-size: 18px;
+}
+
+.unified-topbar .brand-logo {
+  width: 38px;
+  height: 38px;
+}
+
+.unified-nav {
+  height: 82px;
+}
+
+.unified-nav button,
+.unified-nav a {
+  height: 82px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.landing-nav nav button,
+.landing-nav nav a {
+  white-space: nowrap;
+}
+
+.unified-nav a.active {
+  color: var(--app-text);
+  background: rgba(255, 255, 255, 0.018);
+}
+
+.dev-shell {
+  min-height: calc(100vh - 82px);
+}
+
+.dev-sidebar {
+  top: 82px;
+  height: calc(100vh - 82px);
+}
+
+.dev-sidebar-title {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 0 12px;
+  color: #d3b180;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+
+.dev-login,
+.dev-loading {
+  min-height: calc(100vh - 82px);
+}
+
+@media (max-width: 980px) {
+  .landing-nav {
+    height: auto;
+    min-height: 108px;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: 66px 42px;
+    align-content: start;
+  }
+
+  .landing-nav nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    width: 100%;
+    gap: clamp(16px, 4vw, 30px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .landing-nav nav::-webkit-scrollbar,
+  .unified-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .landing-nav nav button,
+  .landing-nav nav a {
+    height: 42px;
+    flex: 0 0 auto;
+    font-size: 12px;
+  }
+
+  .unified-topbar {
+    height: auto;
+    min-height: 82px;
+    grid-template-columns: 190px minmax(0, 1fr) 70px;
+  }
+
+  .unified-nav {
+    height: 82px;
+    overflow-x: auto;
+    justify-content: flex-start;
+    scrollbar-width: none;
+  }
+
+  .unified-nav button,
+  .unified-nav a {
+    flex: 0 0 auto;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 760px) {
+  .unified-topbar {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: 60px 44px;
+    padding: 0 16px;
+  }
+
+  .unified-topbar > .brand {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .unified-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    height: 44px;
+  }
+
+  .unified-nav button,
+  .unified-nav a {
+    height: 44px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+
+  .unified-admin {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .dev-login,
+  .dev-loading {
+    min-height: calc(100vh - 104px);
+  }
+
+  .dev-sidebar {
+    top: 0;
+    height: auto;
+  }
+}

@@ -12,6 +12,22 @@
     {
       "source": "/developer/(.*)",
       "destination": "/index.html"
+    },
+    {
+      "source": "/instructor",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/instructor/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/parking",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/parking/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
