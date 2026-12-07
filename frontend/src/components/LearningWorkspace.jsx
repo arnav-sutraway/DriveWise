@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CoachChat } from './index.js';
 import IntersectionScene from './IntersectionScene.jsx';
 import ParkingSimulator from './ParkingSimulator.jsx';
 import HeroScene from './HeroScene.jsx';
 import BrandMark from './BrandMark.jsx';
+import SiteNavigation from './SiteNavigation.jsx';
 
 // In development Vite (port 5173) and Django (port 8000) are separate servers; in production Django serves both.
 const ADMIN_URL = import.meta.env.DEV ? 'http://127.0.0.1:8000/admin/' : '/admin/';
@@ -19,14 +20,32 @@ function ArrowIcon({ direction = 'up-right' }) {
 }
 
 export default function LearningWorkspace() {
-  const [landing, setLanding] = useState(true);
-  const [experience, setExperience] = useState('lesson');
+  const initialPath = window.location.pathname;
+  const [landing, setLanding] = useState(initialPath === '/');
+  const [experience, setExperience] = useState(initialPath.startsWith('/parking') ? 'parking' : 'lesson');
   const [scenarioId, setScenarioId] = useState('four_way_stop');
   const [parkingScenarioId, setParkingScenarioId] = useState('parallel');
   const [parkingOpened, setParkingOpened] = useState(false);
   const [parkingAutoPlayRequest, setParkingAutoPlayRequest] = useState(false);
   const [intersectionAutoPlayKey, setIntersectionAutoPlayKey] = useState(0);
   const [routeTransitioning, setRouteTransitioning] = useState(false);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      const path = window.location.pathname;
+      setLanding(path === '/');
+      setExperience(path.startsWith('/parking') ? 'parking' : 'lesson');
+      setParkingOpened(false);
+      setParkingAutoPlayRequest(false);
+      setRouteTransitioning(false);
+    };
+    window.addEventListener('popstate', syncRoute);
+    return () => window.removeEventListener('popstate', syncRoute);
+  }, []);
+
+  const navigateTo = (path) => {
+    if (window.location.pathname !== path) window.history.pushState({}, '', path);
+  };
 
   const revealParking = () => {
     window.requestAnimationFrame(() => {
@@ -35,6 +54,7 @@ export default function LearningWorkspace() {
   };
 
   const changeExperience = (nextExperience) => {
+    navigateTo(nextExperience === 'parking' ? '/parking/' : '/instructor/');
     setRouteTransitioning(true);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
@@ -44,18 +64,9 @@ export default function LearningWorkspace() {
     });
   };
 
-  const returnToLanding = () => {
-    setRouteTransitioning(true);
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        setLanding(true);
-        setRouteTransitioning(false);
-      });
-    });
-  };
-
   const handleVisualization = (visualization) => {
     if (visualization.scene === 'intersection') {
+      navigateTo('/instructor/');
       setScenarioId(visualization.scenario_id);
       // Switch directly: the route transition unmounts CoachChat and drops its pending answer.
       setExperience('lesson');
@@ -63,6 +74,7 @@ export default function LearningWorkspace() {
       return;
     }
 
+    navigateTo('/parking/');
     setParkingScenarioId(visualization.scenario_id);
     setParkingOpened(true);
     setParkingAutoPlayRequest(true);
@@ -73,6 +85,7 @@ export default function LearningWorkspace() {
   const openParkingSimulator = () => {
     setParkingOpened(false);
     setParkingAutoPlayRequest(false);
+    navigateTo('/parking/');
     setRouteTransitioning(true);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
@@ -91,6 +104,7 @@ export default function LearningWorkspace() {
   };
 
   const startLearning = (section = 'conversation') => {
+    navigateTo('/instructor/');
     setRouteTransitioning(true);
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
@@ -109,21 +123,16 @@ export default function LearningWorkspace() {
   if (landing) {
     return (
       <div className="app-shell landing-shell" id="top">
-        <header className="landing-nav">
-          <a className="brand landing-brand" href="#top" aria-label="DriveWise AI home">
-            <BrandMark />
-            <span>DriveWise <small>AI</small></span>
-          </a>
-          <nav aria-label="Main navigation">
-            <button type="button" onClick={() => startLearning('conversation')}>AI instructor</button>
-            <button type="button" onClick={() => startLearning('scene')}>Driving simulator</button>
-            <button type="button" onClick={openParkingSimulator}>Parking simulator</button>
-            <a href="/developer/">Developer portal</a>
-          </nav>
-          <button type="button" className="landing-start" onClick={() => startLearning('conversation')}>
-            Start learning <span aria-hidden="true"><ArrowIcon /></span>
-          </button>
-        </header>
+        <SiteNavigation
+          landing
+          onInstructor={() => startLearning('conversation')}
+          onParking={openParkingSimulator}
+          action={(
+            <button type="button" className="landing-start" onClick={() => startLearning('conversation')}>
+              Start learning <span aria-hidden="true"><ArrowIcon /></span>
+            </button>
+          )}
+        />
 
         <main className="landing-main">
           <section className="cinematic-hero" aria-labelledby="landing-title">
@@ -227,39 +236,10 @@ export default function LearningWorkspace() {
 
   return (
     <div className="app-shell unified-app">
-      <header className="topbar unified-topbar">
-        <a className="brand" href="#top" aria-label="DriveWise AI home" onClick={(event) => { event.preventDefault(); returnToLanding(); }}>
-          <BrandMark /><span>DriveWise <small>AI</small></span>
-        </a>
-        <nav className="unified-nav" aria-label="Application navigation">
-          <button type="button" onClick={returnToLanding}>Home</button>
-          <button
-            type="button"
-            className={experience === 'lesson' ? 'active' : ''}
-            onClick={() => changeExperience('lesson')}
-          >
-            AI Instructor
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              changeExperience('lesson');
-              window.requestAnimationFrame(() => document.getElementById('scene')?.scrollIntoView({ behavior: 'smooth' }));
-            }}
-          >
-            Driving Simulator
-          </button>
-          <button
-            type="button"
-            className={experience === 'parking' ? 'active' : ''}
-            onClick={openParkingSimulator}
-          >
-            Parking Simulator
-          </button>
-          <a href="/developer/">Developer Portal</a>
-        </nav>
-        <a className="unified-admin" href={ADMIN_URL} aria-label="Open Django admin">Admin <span>↗</span></a>
-      </header>
+      <SiteNavigation
+        active={experience === 'parking' ? 'parking' : 'instructor'}
+        adminUrl={ADMIN_URL}
+      />
       <main id="top">
         {experience === 'lesson' ? (
           <>
