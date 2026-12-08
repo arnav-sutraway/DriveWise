@@ -808,6 +808,12 @@ class DeveloperPortalApiTests(TestCase):
         )
         self.client.force_login(user)
 
+    def test_config_endpoint_returns_answer_similarity_threshold(self):
+        response = self.client.get("/api/v1/developer/config/")
+
+        self.assertEqual(response.status_code, 200, response.content)
+        self.assertEqual(response.json()["answer_similarity_threshold"], 0.75)
+
     @override_settings(KNOWLEDGE_ALLOWED_HOSTS=[])
     def test_url_operations_explain_missing_ingestion_allowlist(self):
         payload = json.dumps({"url": "https://dds.georgia.gov/manual"})

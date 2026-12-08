@@ -1,40 +1,7 @@
 import { useEffect, useState } from 'react';
 import BrandMark from './BrandMark.jsx';
 import SiteNavigation from './SiteNavigation.jsx';
-
-const API = '/api/v1/developer';
-
-function csrfToken() {
-  const match = document.cookie.match(/(?:^|; )csrftoken=([^;]*)/);
-  return match ? decodeURIComponent(match[1]) : '';
-}
-
-async function api(path, options = {}) {
-  const method = options.method || 'GET';
-  if (method !== 'GET') {
-    await fetch(`${API}/csrf/`, { credentials: 'same-origin' }).catch(() => {});
-  }
-  const headers = new Headers(options.headers || {});
-  if (!(options.body instanceof FormData)) headers.set('Accept', 'application/json');
-  if (options.body && !(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
-  if (method !== 'GET') headers.set('X-CSRFToken', csrfToken());
-  const response = await fetch(`${API}${path}`, {
-    credentials: 'same-origin',
-    ...options,
-    method,
-    headers,
-  });
-  const payload = await response.json().catch(() => ({ detail: 'Invalid server response.' }));
-  if (!response.ok) {
-    if (response.status === 404 && path.startsWith('/')) {
-      throw new Error(
-        'The Developer API is not available on the production backend yet. Deploy the latest backend code and run its database migrations.',
-      );
-    }
-    throw new Error(payload.detail || 'Request failed');
-  }
-  return payload;
-}
+import { api } from '../services/developerApi.js';
 
 function Field({ label, children }) {
   return <label className="dev-field"><span>{label}</span>{children}</label>;
