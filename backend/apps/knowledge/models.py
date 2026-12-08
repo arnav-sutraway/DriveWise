@@ -68,8 +68,8 @@ class SystemConfiguration(models.Model):
 
     @classmethod
     def current(cls):
-        return cls.objects.first() or cls.objects.create(
-            pk=1,
+        """Read the saved configuration or return defaults until settings are saved."""
+        return cls.objects.first() or cls(
             top_k=settings.RAG_TOP_K,
             similarity_threshold=settings.RAG_MIN_SCORE,
         )

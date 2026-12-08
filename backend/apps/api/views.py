@@ -1017,6 +1017,9 @@ def developer_evaluation_run(request):
     payload = _payload(request)
     if not isinstance(payload, dict):
         return JsonResponse({"detail": "Request body must be JSON."}, status=400)
+    save_history = payload.get("save_history", True)
+    if not isinstance(save_history, bool):
+        return JsonResponse({"detail": "save_history must be true or false."}, status=400)
     test_ids = payload.get("test_ids")
     if test_ids:
         queryset = EvaluationTest.objects.filter(id__in=test_ids)
@@ -1159,18 +1162,25 @@ def developer_evaluation_run(request):
             for key, value in sorted(categories.items(), key=lambda item: (-item[1], item[0]))
         ],
     }
+    run = EvaluationRun(
+        name=run_name,
+        started_at=started_at,
+        completed_at=timezone.now(),
+        total_tests=total,
+        passed_tests=passed,
+        failed_tests=total - passed,
+        pass_percentage=round(passed / total * 100, 2) if total else 0,
+        summary=summary,
+    )
+    # Capture the computed results before any model instances are changed by the save.
+    unsaved_data = developer_evaluation_json(run, results, save_status="skipped")
+    if not save_history:
+        return JsonResponse(unsaved_data)
+
     # Open the write transaction after all provider calls are finished.
     try:
         with transaction.atomic():
-            run = EvaluationRun.objects.create(
-                name=run_name,
-                completed_at=timezone.now(),
-                total_tests=total,
-                passed_tests=passed,
-                failed_tests=total - passed,
-                pass_percentage=round(passed / total * 100, 2) if total else 0,
-                summary=summary,
-            )
+            run.save(force_insert=True)
             # auto_now_add timestamps the insert. History shows when the run began.
             EvaluationRun.objects.filter(pk=run.pk).update(started_at=started_at)
             run.started_at = started_at
@@ -1190,14 +1200,17 @@ def developer_evaluation_run(request):
         sqlite_error = getattr(error.__cause__, "sqlite_errorname", None)
         logger.exception("Could not save evaluation run (database error: %s).",
                          sqlite_error or type(error).__name__)
-        return JsonResponse({"detail": "The evaluation could not be saved to the database."},
-                            status=503)
+        unsaved_data["save_status"] = "failed"
+        return JsonResponse(unsaved_data)
     return JsonResponse(data, status=201)
 
 
-def developer_evaluation_json(run):
+def developer_evaluation_json(run, results=None, *, save_status="saved"):
+    if results is None:
+        results = run.results.all()
     return {
         "id": run.id,
+        "save_status": save_status,
         "name": run.name,
         "started_at": run.started_at.isoformat(),
         "completed_at": run.completed_at.isoformat() if run.completed_at else None,
@@ -1229,7 +1242,7 @@ def developer_evaluation_json(run):
                 "passed": result.passed,
                 "failure_categories": result.failure_categories,
             }
-            for result in run.results.all()
+            for result in results
         ],
     }
 

@@ -809,10 +809,13 @@ class DeveloperPortalApiTests(TestCase):
         self.client.force_login(user)
 
     def test_config_endpoint_returns_answer_similarity_threshold(self):
+        from apps.knowledge.models import SystemConfiguration
+
         response = self.client.get("/api/v1/developer/config/")
 
         self.assertEqual(response.status_code, 200, response.content)
         self.assertEqual(response.json()["answer_similarity_threshold"], 0.75)
+        self.assertFalse(SystemConfiguration.objects.exists())
 
     @override_settings(KNOWLEDGE_ALLOWED_HOSTS=[])
     def test_url_operations_explain_missing_ingestion_allowlist(self):
@@ -976,6 +979,7 @@ class DeveloperPortalApiTests(TestCase):
             )
 
         self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()["save_status"], "saved")
         results = {result["test_id"]: result for result in response.json()["results"]}
         self.assertAlmostEqual(response.json()["summary"]["average_answer_similarity"], 0.7)
         self.assertTrue(results[tests[0].pk]["passed"])
@@ -997,7 +1001,7 @@ class DeveloperPortalApiTests(TestCase):
 
         self.assertEqual(response.status_code, 400)
 
-    def test_evaluation_result_write_failure_rolls_back_run(self):
+    def test_evaluation_result_write_failure_returns_results_without_saving(self):
         from django.db import OperationalError, connection
 
         from apps.chat.services.rag import ChatResult
@@ -1021,7 +1025,41 @@ class DeveloperPortalApiTests(TestCase):
                 content_type="application/json",
             )
 
-        self.assertEqual(response.status_code, 503, response.content)
-        self.assertIn("could not be saved", response.json()["detail"])
+        self.assertEqual(response.status_code, 200, response.content)
+        run = response.json()
+        self.assertEqual(run["save_status"], "failed")
+        self.assertIsNone(run["id"])
+        self.assertEqual(run["total_tests"], 1)
+        self.assertEqual(run["results"][0]["actual_answer"], "Test answer")
+        self.assertIsNone(run["results"][0]["id"])
         self.assertFalse(EvaluationRun.objects.exists())
         self.assertFalse(EvaluationResult.objects.exists())
+
+    def test_evaluation_can_run_without_any_database_writes(self):
+        from django.db import connection
+
+        from apps.chat.services.rag import ChatResult
+        from apps.knowledge.models import EvaluationRun, EvaluationTest
+
+        test = EvaluationTest.objects.create(question="Test question", expected_answer="Test answer")
+
+        def assert_read_only(execute, sql, params, many, context):
+            self.assertTrue(sql.lstrip().upper().startswith("SELECT"), sql)
+            return execute(sql, params, many, context)
+
+        with connection.execute_wrapper(assert_read_only), mock.patch(
+            "apps.chat.services.rag.answer_question",
+            return_value=ChatResult(answer="Test answer", grounded=False),
+        ):
+            response = self.client.post(
+                "/api/v1/developer/evaluations/run/",
+                data=json.dumps({"test_ids": [test.pk], "save_history": False}),
+                content_type="application/json",
+            )
+
+        self.assertEqual(response.status_code, 200, response.content)
+        run = response.json()
+        self.assertEqual(run["save_status"], "skipped")
+        self.assertEqual(run["results"][0]["test_id"], test.pk)
+        self.assertEqual(run["results"][0]["actual_answer"], "Test answer")
+        self.assertFalse(EvaluationRun.objects.exists())

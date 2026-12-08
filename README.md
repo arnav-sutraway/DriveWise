@@ -328,6 +328,9 @@ concepts, expected sources, retrieval context, grounding, and visualization
 checks. Run details show expected and generated answers and the reasons a case
 failed. The local `hashing` provider is a keyword-overlap approximation; use the
 configured production embedding provider for meaningful semantic evaluation.
+Clear **Save evaluation results to history** to run cases without writing results
+to the database. Results stay in the current view. If a save fails, the portal
+shows the completed results and tells you the run could not be saved.
 Evaluation runs are synchronous and call the configured chat and embedding
 providers for each case. Large suites can exceed hosting request timeouts or
 provider quotas; keep production suites modest or add a background job worker

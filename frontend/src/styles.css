@@ -5110,6 +5110,14 @@ main {
   line-height: 1.55;
 }
 
+.dev-save-history {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
 .dev-run-detail .dev-table-tools p {
   margin: 5px 0 0;
   color: #9da7a8;

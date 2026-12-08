@@ -296,6 +296,7 @@ function Evaluation({ tests, runs, refresh, notify }) {
   const [selectedRun, setSelectedRun] = useState(null);
   const [formBusy, setFormBusy] = useState(false);
   const [runBusy, setRunBusy] = useState(false);
+  const [saveHistory, setSaveHistory] = useState(true);
 
   async function submitTest(event) {
     event.preventDefault();
@@ -321,10 +322,19 @@ function Evaluation({ tests, runs, refresh, notify }) {
     try {
       const body = {
         name: `${testId ? 'Single test' : 'Evaluation suite'} · ${new Date().toLocaleString()}`,
+        save_history: saveHistory,
         ...(testId ? { test_ids: [testId] } : {}),
       };
-      setSelectedRun(await api('/evaluations/run/', { method: 'POST', body: JSON.stringify(body) }));
-      notify(testId ? 'Test rerun complete.' : 'Evaluation suite complete.'); refresh();
+      const run = await api('/evaluations/run/', { method: 'POST', body: JSON.stringify(body) });
+      setSelectedRun(run);
+      if (run.save_status === 'failed') {
+        notify('Evaluation complete. The database could not save it to history.');
+      } else if (run.save_status === 'skipped') {
+        notify('Evaluation complete. This run was not saved to history.');
+      } else {
+        notify(testId ? 'Test rerun complete.' : 'Evaluation suite complete.');
+        refresh();
+      }
     } catch (error) { notify(error.message); } finally { setRunBusy(false); }
   }
   async function viewRun(id) {
@@ -335,7 +345,15 @@ function Evaluation({ tests, runs, refresh, notify }) {
     }
   }
   return <section className="dev-evaluation">
-    <div className="dev-panel"><div className="dev-table-tools"><h2>Test cases</h2><button className="dev-primary" disabled={runBusy || !tests.length} onClick={() => runTests()}>{runBusy ? 'Running…' : 'Run full suite'}</button></div>
+    <div className="dev-panel">
+      <div className="dev-table-tools">
+        <h2>Test cases</h2>
+        <button className="dev-primary" disabled={runBusy || !tests.length} onClick={() => runTests()}>{runBusy ? 'Running…' : 'Run full suite'}</button>
+      </div>
+      <label className="dev-save-history">
+        <input type="checkbox" checked={saveHistory} disabled={runBusy} onChange={event => setSaveHistory(event.target.checked)} />
+        Save evaluation results to history
+      </label>
       <div className="dev-table-wrap"><table className="dev-table"><thead><tr><th>Question</th><th>Category</th><th>Concepts</th><th></th></tr></thead><tbody>{tests.map(test => <tr key={test.id}><td><strong>{test.question}</strong></td><td>{test.category || '—'}</td><td>{test.required_concepts || '—'}</td><td className="dev-row-actions"><button disabled={runBusy} onClick={() => runTests(test.id)}>Run</button><button onClick={() => setEditingTest(test)}>Edit</button><button className="danger" onClick={() => removeTest(test.id)}>Delete</button></td></tr>)}</tbody></table></div>
       {!tests.length && <p className="dev-empty">No test cases yet.</p>}
     </div>
@@ -350,7 +368,7 @@ function Evaluation({ tests, runs, refresh, notify }) {
     <div className="dev-panel dev-span"><h2>Evaluation history</h2>{runs.length ? <div className="dev-table-wrap"><table className="dev-table"><thead><tr><th>Run</th><th>Total</th><th>Passed</th><th>Failed</th><th>Pass %</th><th>Avg answer match</th><th>Date</th><th></th></tr></thead><tbody>{runs.map(run => <tr key={run.id}><td>{run.name}</td><td>{run.total_tests}</td><td>{run.passed_tests}</td><td>{run.failed_tests}</td><td>{run.pass_percentage}%</td><td>{run.summary?.average_answer_similarity == null ? '—' : `${Math.round(run.summary.average_answer_similarity * 100)}%`}</td><td>{new Date(run.started_at).toLocaleString()}</td><td className="dev-row-actions"><button onClick={() => viewRun(run.id)}>Details</button></td></tr>)}</tbody></table></div> : <p className="dev-empty">No evaluation runs yet.</p>}</div>
     {selectedRun && <section className="dev-panel dev-span dev-run-detail" aria-label="Evaluation run details">
       <div className="dev-table-tools"><div><h2>{selectedRun.name}</h2><p>{selectedRun.passed_tests} passed · {selectedRun.failed_tests} failed · {selectedRun.pass_percentage}% overall · {selectedRun.summary?.average_answer_similarity == null ? 'No answer similarity scores' : `${Math.round(selectedRun.summary.average_answer_similarity * 100)}% average answer match`}</p></div><button className="dev-secondary" onClick={() => setSelectedRun(null)}>Close details</button></div>
-      {selectedRun.results?.length ? selectedRun.results.map(result => <details className="dev-eval-result" key={result.id}>
+      {selectedRun.results?.length ? selectedRun.results.map(result => <details className="dev-eval-result" key={result.id ?? result.test_id}>
         <summary><span className={`dev-result-status ${result.passed ? 'passed' : 'failed'}`}>{result.passed ? 'Passed' : 'Failed'}</span><span>{result.question}</span><strong>{result.answer_similarity == null ? 'Answer match not available' : `Answer match ${Math.round(result.answer_similarity * 100)}% / ${Math.round(result.answer_similarity_threshold * 100)}% required`}</strong></summary>
         <div className="dev-eval-result-body">
           {result.failure_categories?.length > 0 && <p className="dev-result-failures">Failures: {result.failure_categories.join(' · ')}</p>}
