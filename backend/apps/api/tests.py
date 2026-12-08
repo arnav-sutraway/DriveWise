@@ -990,3 +990,32 @@ class DeveloperPortalApiTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 400)
+
+    def test_evaluation_result_write_failure_rolls_back_run(self):
+        from django.db import OperationalError, connection
+
+        from apps.chat.services.rag import ChatResult
+        from apps.knowledge.models import EvaluationResult, EvaluationRun, EvaluationTest
+
+        test = EvaluationTest.objects.create(question="Test question", expected_answer="Test answer")
+        result_table = EvaluationResult._meta.db_table
+
+        def fail_result_write(execute, sql, params, many, context):
+            if sql.startswith("INSERT") and result_table in sql:
+                raise OperationalError("disk I/O error")
+            return execute(sql, params, many, context)
+
+        with connection.execute_wrapper(fail_result_write), mock.patch(
+            "apps.chat.services.rag.answer_question",
+            return_value=ChatResult(answer="Test answer", grounded=False),
+        ), self.assertLogs("apps.api.views", level="ERROR"):
+            response = self.client.post(
+                "/api/v1/developer/evaluations/run/",
+                data=json.dumps({"test_ids": [test.pk]}),
+                content_type="application/json",
+            )
+
+        self.assertEqual(response.status_code, 503, response.content)
+        self.assertIn("could not be saved", response.json()["detail"])
+        self.assertFalse(EvaluationRun.objects.exists())
+        self.assertFalse(EvaluationResult.objects.exists())

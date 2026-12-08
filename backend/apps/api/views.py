@@ -5,6 +5,7 @@ import re
 import tempfile
 import time
 import uuid
+from collections import Counter
 from functools import wraps
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.utils import timezone
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.db import transaction
+from django.db import DatabaseError, transaction
 
 from apps.chat.services.intents import GENERAL, match_intent, phrase_pattern
 from apps.chat.services.prompts import BASE_RULES, build_system_prompt
@@ -1022,9 +1023,10 @@ def developer_evaluation_run(request):
     else:
         queryset = EvaluationTest.objects.all()
     run_name = str(payload.get("name", "Evaluation run")).strip() or "Evaluation run"
-    run = EvaluationRun.objects.create(name=run_name)
+    started_at = timezone.now()
     config = SystemConfiguration.current()
     answer_threshold = config.answer_similarity_threshold
+    results = []
     for test in queryset:
         started = time.perf_counter()
         embedder = None
@@ -1122,9 +1124,7 @@ def developer_evaluation_run(request):
             failure_categories.append("missing_retrieved_context")
         if not grounded:
             failure_categories.append("unsupported_answer")
-        passed = not failure_categories
-        EvaluationResult.objects.create(
-            run=run,
+        results.append(EvaluationResult(
             test=test,
             question=test.question,
             expected_answer=test.expected_answer,
@@ -1142,38 +1142,57 @@ def developer_evaluation_run(request):
             cited_relevant_source=cited_relevant,
             visualization_selected=selected_id,
             execution_time_ms=elapsed_ms,
-            passed=passed,
+            passed=not failure_categories,
             failure_categories=failure_categories,
-        )
+        ))
 
-    total = run.results.count()
-    passed = run.results.filter(passed=True).count()
-    failed = total - passed
-    categories = {}
-    for result in run.results.all():
-        for category in result.failure_categories:
-            categories[category] = categories.get(category, 0) + 1
-    run.completed_at = timezone.now()
-    run.total_tests = total
-    run.passed_tests = passed
-    run.failed_tests = failed
-    run.pass_percentage = round((passed / total * 100) if total else 0, 2)
-    answer_similarities = list(
-        run.results.exclude(answer_similarity__isnull=True)
-        .values_list("answer_similarity", flat=True)
-    )
-    run.summary = {
+    total = len(results)
+    passed = sum(result.passed for result in results)
+    categories = Counter(category for result in results for category in result.failure_categories)
+    summary = {
         "average_answer_similarity": (
-            round(sum(answer_similarities) / len(answer_similarities), 4)
-            if answer_similarities else None
+            round(sum(result.answer_similarity for result in results) / total, 4)
+            if total else None
         ),
         "common_failure_categories": [
             {"category": key, "count": value}
             for key, value in sorted(categories.items(), key=lambda item: (-item[1], item[0]))
         ],
     }
-    run.save()
-    return JsonResponse(developer_evaluation_json(run), status=201)
+    # Open the write transaction after all provider calls are finished.
+    try:
+        with transaction.atomic():
+            run = EvaluationRun.objects.create(
+                name=run_name,
+                completed_at=timezone.now(),
+                total_tests=total,
+                passed_tests=passed,
+                failed_tests=total - passed,
+                pass_percentage=round(passed / total * 100, 2) if total else 0,
+                summary=summary,
+            )
+            # auto_now_add timestamps the insert. History shows when the run began.
+            EvaluationRun.objects.filter(pk=run.pk).update(started_at=started_at)
+            run.started_at = started_at
+            # A test can be deleted while its answer is being generated.
+            active_test_ids = set(
+                EvaluationTest.objects.select_for_update()
+                .filter(pk__in=[result.test_id for result in results])
+                .values_list("pk", flat=True)
+            )
+            for result in results:
+                result.run = run
+                if result.test_id not in active_test_ids:
+                    result.test_id = None
+            EvaluationResult.objects.bulk_create(results)
+            data = developer_evaluation_json(run)
+    except DatabaseError as error:
+        sqlite_error = getattr(error.__cause__, "sqlite_errorname", None)
+        logger.exception("Could not save evaluation run (database error: %s).",
+                         sqlite_error or type(error).__name__)
+        return JsonResponse({"detail": "The evaluation could not be saved to the database."},
+                            status=503)
+    return JsonResponse(data, status=201)
 
 
 def developer_evaluation_json(run):
